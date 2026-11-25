@@ -1,7 +1,7 @@
 import assert from "assert";
 
 import * as Colyseus from "@colyseus/sdk";
-import { OnAuthException, OnCreateException, OnDisposeException, OnJoinException, OnLeaveException, OnMessageException, Room, RoomPlugin, Server, TimestepException, SimulationIntervalException, TimedEventException, definePlugins, matchMaker } from "@colyseus/core";
+import { LocalDriver, LocalPresence, OnAuthException, OnCreateException, OnDisposeException, OnJoinException, OnLeaveException, OnMessageException, Room, RoomPlugin, Server, TimestepException, SimulationIntervalException, TimedEventException, definePlugins, matchMaker } from "@colyseus/core";
 import { timeout, waitUntil } from "./utils/index.ts";
 
 const TEST_PORT = 8570;
@@ -10,21 +10,26 @@ const TEST_ENDPOINT = `ws://localhost:${TEST_PORT}`;
 describe("Exception Handling", () => {
   let server: Server;
   let client = new Colyseus.Client(TEST_ENDPOINT);
+  const presence = new LocalPresence();
+  const driver = new LocalDriver();
+
+  // Not per test: a restart closes the pooled keep-alive socket the next join reuses (ECONNRESET).
+  before(async () => {
+    server = new Server({ greet: false, gracefullyShutdown: false, presence, driver });
+    await server.listen(TEST_PORT);
+  });
+
+  after(async () => {
+    await server.gracefullyShutdown(false);
+  });
 
   beforeEach(async () => {
-    server = new Server({ greet: false, gracefullyShutdown: false });
-
-    // setup matchmaker
-    matchMaker.setup(undefined, undefined)
-
-    // listen for testing
-    await server.listen(TEST_PORT);
+    await matchMaker.setup(presence, driver);
   });
 
   afterEach(async () => {
     // disconnectAll() returns an array of promises, not a promise
     await Promise.all(matchMaker.disconnectAll());
-    await server.gracefullyShutdown(false);
   });
 
   it("onCreate: error should be caught, should not join", async () => {
