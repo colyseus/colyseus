@@ -42,6 +42,11 @@ export class FrameReassembler {
                 throw e;
             }
 
+            // negated: undefined/NaN fail too; a negative length would rewind the cursor forever
+            if (!(length >= 0)) {
+                throw new Error(`H3Transport: invalid frame length (${length})`);
+            }
+
             const frameEnd = it.offset + length;
             if (frameEnd > bytes.byteLength) {
                 // payload is incomplete — wait for more bytes
@@ -210,33 +215,36 @@ export class H3TransportTransport implements ITransport {
         channel: Channel,
     ) {
         while (this.isOpen) {
-            let result: ReadableStreamReadResult<Uint8Array>;
+            let frames: Uint8Array[];
 
             try {
-                result = await reader.read();
+                const result = await reader.read();
 
-            } catch (e: any) {
+                // Stream ended (close/drop): a `done` read has no `value` — bail
+                // before decoding, or `decode.number(undefined)` throws on teardown.
+                if (result.done || !result.value) { return; }
+
+                //
+                // a single read may contain multiple messages
+                // each message is prefixed with its length
+                // a read may also deliver a partial frame; buffer across reads
+                //
+                frames = reassembler.push(result.value);
+
+            } catch (e) {
                 await this.onChannelFailure(channel, e);
                 return;
             }
 
-            // Stream ended (close/drop): a `done` read has no `value` — bail
-            // before decoding, or `decode.number(undefined)` throws on teardown.
-            if (result.done || !result.value) { return; }
-
-            //
-            // a single read may contain multiple messages
-            // each message is prefixed with its length
-            // a read may also deliver a partial frame; buffer across reads
-            //
-            for (const frame of reassembler.push(result.value)) {
+            for (const frame of frames) {
                 this.events.onmessage({ data: frame });
             }
         }
     }
 
     /**
-     * Drops the connection after a read loop failed.
+     * Drops the connection after a read loop failed: a rejected `read()`, or a
+     * frame whose length prefix breaks the stream's framing for good.
      *
      * A rejected `read()` is the end of that channel, never a hiccup: an errored
      * ReadableStream stays errored, so retrying re-raises the same rejection (a

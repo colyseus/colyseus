@@ -106,6 +106,10 @@ describe("H3Transport FrameReassembler", function () {
         assert.equal(r.push(new Uint8Array(0)).length, 0);
     });
 
+    test("throws on a negative frame length", () => {
+        assert.throws(() => new FrameReassembler().push(new Uint8Array([0xff])), /invalid frame length/);
+    });
+
 });
 
 /** A real `ReadableStream` — an errored one stays errored, as the transport sees it. */
@@ -115,6 +119,7 @@ function controllableStream() {
     return {
         reader: stream.getReader(),
         push: (payload: Uint8Array) => controller.enqueue(frame(payload)),
+        raw: (bytes: Uint8Array) => controller.enqueue(bytes),
         fail: (reason: any) => controller.error(reason),
         end: () => controller.close(),
     };
@@ -191,6 +196,18 @@ describe("H3Transport read loops", function () {
 
         assert.isFalse(transport.isOpen);
         assert.equal(closeCalls.length, 1);
+        assert.equal(error.mock.calls.length, 1);
+    });
+
+    test("drops the connection on a malformed frame length", async () => {
+        const { transport, unreliable, closeCalls, dropped } = connected();
+
+        unreliable.raw(new Uint8Array([0xff])); // length prefix of -1
+        await dropped;
+
+        assert.isFalse(transport.isOpen);
+        assert.equal(closeCalls.length, 1);
+        assert.equal(closeCalls[0].closeCode, CloseCode.ABNORMAL_CLOSURE);
         assert.equal(error.mock.calls.length, 1);
     });
 
