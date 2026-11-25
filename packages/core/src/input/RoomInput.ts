@@ -271,7 +271,13 @@ export class RoomInput {
       // Reconstruct the absolute timeline value: baseline += signed delta. Both
       // sides start at 0 (so the first delta is absolute) and re-zero together on
       // (re)connect; reliable+in-order keeps the mirror locked.
-      const stamp = client._reckonBaseline! += decode.number(buffer, it);
+      const delta = decode.number(buffer, it);
+      const stamp = client._reckonBaseline! + delta;
+      if (!Number.isFinite(stamp)) { // the running baseline never recovers from NaN/Infinity
+        debugAndPrintError(new Error(`@colyseus/core: reliable input stamp is invalid (${delta})`));
+        return;
+      }
+      client._reckonBaseline = stamp;
       if (this.#stampReckon && this.#stampRender) {
         reckonTime = stamp;
         const renderDelta = decode.uint16(buffer, it);

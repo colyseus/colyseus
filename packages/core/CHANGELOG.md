@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.31
+
+- Hardened how timed reliable input is decoded.
+
 ## 0.18.30
 
 - Hardened how room input is decoded. Update `@colyseus/schema` to 5.0.51 or later as well. Thanks @NissanBoss!

@@ -4,7 +4,7 @@ import { Client as SDKClient } from "@colyseus/sdk";
 import { InputEncoder } from "@colyseus/schema/input";
 import { schema, t, MapSchema, Schema, type, type SchemaType } from "@colyseus/schema";
 
-import { matchMaker, Room, Server, Transport, Protocol, type Presence, type MatchMakerDriver } from "@colyseus/core";
+import { matchMaker, Room, Server, Transport, Protocol, ProtocolModifier, type Presence, type MatchMakerDriver } from "@colyseus/core";
 import { DRIVERS, PRESENCE_IMPLEMENTATIONS, timeout } from "../utils/index.ts";
 
 import { WebSocketTransport } from "@colyseus/ws-transport";
@@ -439,6 +439,49 @@ describe("Input (InputEncoder / InputDecoder integration)", () => {
 
     assert.deepStrictEqual(observed, [100, 200, 300],
       "next() must report the consumed input's own renderTime, advancing oldest→newest");
+
+    await conn.leave();
+    await timeout(50);
+  });
+
+  it("Tier 2 — a timed frame cut off before its stamp is dropped, and later stamps stay intact", async () => {
+    const observed: number[] = [];
+
+    matchMaker.defineRoomType('input_cut_stamp', class _ extends Room<{ input: MoveInput }> {
+      inputs = this.defineInput(MoveInput, { bufferMaxSize: 16 });
+      rewind = this.allowRewindState();
+      onCreate() {
+        this.rewind.attachAll(new MapSchema<MoveInput>(), { fields: ["x"], mode: "snapshot" });
+      }
+      messages = {
+        consumeOne: function (this: any, c: any) {
+          const acc = this.inputs.get(c.sessionId);
+          observed.push(acc.next() ? acc.renderTime : -1);
+        },
+      };
+    });
+
+    const conn = await client.joinOrCreate('input_cut_stamp');
+    const input = conn.input({ type: MoveInput });
+
+    let now = 0;
+    conn.clock = {
+      now: () => now, serverNow: () => now, rtt: () => 0, smoothedRtt: () => 0,
+      lastServerTime: () => 1, setPatchInterval: () => {}, sample: () => {},
+    } as any;
+
+    // TIMED bit set, nothing after it.
+    conn.connection.send(new Uint8Array([Protocol.ROOM_INPUT_RELIABLE | ProtocolModifier.TIMED]));
+
+    now = 100;
+    input.data.x = 1;
+    input.send();
+    await timeout(40);
+
+    conn.send("consumeOne"); await timeout(40);
+
+    assert.deepStrictEqual(observed, [100],
+      "the cut-off frame must not land, nor poison the next frame's stamp");
 
     await conn.leave();
     await timeout(50);
