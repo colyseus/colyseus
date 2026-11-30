@@ -5,13 +5,26 @@ import type express from 'express';
 
 import { type AuthContext, type BeforeUpgradeHandler, Transport, matchMaker, Protocol, createAuthContext, debugAndPrintError, spliceOne, connectClientToRoom, runBeforeUpgrade, CloseCode, isDevMode, type Router } from '@colyseus/core';
 import { uWebSocketClient, uWebSocketWrapper } from './uWebSocketClient.ts';
-import { Deferred } from '@colyseus/core';
 
-const uWebSocketsExpress = new Deferred<typeof import('uwebsockets-express')>;
-let uWebSocketsExpressModule: typeof import('uwebsockets-express') | undefined = undefined;
-import('uwebsockets-express')
-  .then((module) => uWebSocketsExpress.resolve(module))
-  .catch((error) => uWebSocketsExpress.reject(error));
+type UWebSocketsExpressModule = typeof import('uwebsockets-express');
+
+let uWebSocketsExpressModule: UWebSocketsExpressModule | undefined;
+let uWebSocketsExpressPromise: Promise<UWebSocketsExpressModule> | undefined;
+
+function loadUWebSocketsExpress(): Promise<UWebSocketsExpressModule> {
+  if (!uWebSocketsExpressPromise) {
+    uWebSocketsExpressPromise = (import('uwebsockets-express') as unknown as Promise<UWebSocketsExpressModule>)
+      .then((module) => {
+        uWebSocketsExpressModule = module;
+        return module;
+      })
+      .catch((error) => {
+        uWebSocketsExpressPromise = undefined;
+        throw error;
+      });
+  }
+  return uWebSocketsExpressPromise;
+}
 
 const noop = () => {};
 
@@ -176,16 +189,20 @@ export class uWebSocketsTransport extends Transport {
     if (!this._expressApp) {
       return new Promise(async (resolve, reject) => {
         try {
-          const module = await uWebSocketsExpress;
-          uWebSocketsExpressModule = module;
+          const module = await loadUWebSocketsExpress();
 
-          // Temporarily stub `app.any` to prevent uwebsockets-express Application.init()
-          // from registering its own catch-all handler — we manage HTTP routing ourselves
-          // in bindRouter().
-          const originalAny = this.app.any;
-          this.app.any = (() => this.app) as any;
-          this._expressApp = (module.default(this.app, { readBodyMaxTime: this._readBodyMaxTime }) as unknown) as express.Application;
-          this.app.any = originalAny;
+          if (!this._expressApp) {
+            // Temporarily stub `app.any` to prevent uwebsockets-express Application.init()
+            // from registering its own catch-all handler — we manage HTTP routing ourselves
+            // in bindRouter().
+            const originalAny = this.app.any;
+            this.app.any = (() => this.app) as any;
+            try {
+              this._expressApp = (module.default(this.app, { readBodyMaxTime: this._readBodyMaxTime }) as unknown) as express.Application;
+            } finally {
+              this.app.any = originalAny;
+            }
+          }
           resolve(this._expressApp);
         } catch (error) {
           reject(error);
