@@ -21,6 +21,7 @@ const abortedResponse = { cork: noop };
 const DEFAULT_READ_BODY_MAX_TIME = 500;
 const DEFAULT_READ_BODY_MAX_SIZE = 1024 * 1024; // 1 MiB
 const MAX_TIMEOUT_MS = 2_147_483_647;
+const MAX_CONTENT_LENGTH_DIGITS = 18; // uWS HttpParser::toUnsignedInteger
 
 type ReadBodyResult =
   | { ok: true; body: Buffer<ArrayBuffer> }
@@ -38,16 +39,21 @@ function readRequestBody(
     return Promise.resolve({ ok: false, status: 'aborted' });
   }
 
-  const trimmedLength = contentLength.trim();
+  // uWS has already normalized the header value. Apply its fixed-length parser's rules.
+  if (!hasTransferEncoding && contentLength.length > 0 &&
+      contentLength.length <= MAX_CONTENT_LENGTH_DIGITS && !/[^0-9]/.test(contentLength)) {
+    // Any rounding above MAX_SAFE_INTEGER still exceeds the configured byte cap.
+    const declaredLength = Number(contentLength);
 
-  // uWS fallback parser may skip the terminal onData("", true) callback for
-  // fixed zero Content-Length ("0", "00", ...) when headers arrive across reads
-  if (!hasTransferEncoding && /^0+$/.test(trimmedLength)) {
-    return Promise.resolve({ ok: true, body: Buffer.alloc(0) });
-  }
+    // uWS may skip the terminal onData callback for fixed zero-length bodies
+    // when headers arrive across reads.
+    if (declaredLength === 0) {
+      return Promise.resolve({ ok: true, body: Buffer.alloc(0) });
+    }
 
-  if (trimmedLength && /^\d+$/.test(trimmedLength) && Number(trimmedLength) > maxBytes) {
-    return Promise.resolve({ ok: false, status: 413 });
+    if (declaredLength > maxBytes) {
+      return Promise.resolve({ ok: false, status: 413 });
+    }
   }
 
   return new Promise<ReadBodyResult>((resolve) => {
@@ -67,6 +73,7 @@ function readRequestBody(
     const onAbort = () => settle({ ok: false, status: 'aborted' });
     signal.addEventListener('abort', onAbort, { once: true });
 
+    const deadline = performance.now() + maxTimeMs;
     const timer = setTimeout(() => settle({ ok: false, status: 408 }), maxTimeMs);
 
     res.onData((ab, isLast) => {
@@ -84,7 +91,9 @@ function readRequestBody(
       }
 
       if (isLast) {
-        settle({ ok: true, body: Buffer.concat(chunks, totalBytes) });
+        settle(performance.now() >= deadline
+          ? { ok: false, status: 408 }
+          : { ok: true, body: Buffer.concat(chunks, totalBytes) });
       }
     });
   });
@@ -104,14 +113,18 @@ function writeResponse(res: uWebSockets.HttpResponse, response: Response, body: 
 export type TransportOptions = Omit<uWebSockets.WebSocketBehavior<any>, "upgrade" | "open" | "pong" | "close" | "message"> & {
   /**
    * Maximum time (in milliseconds) allowed while reading an HTTP request body
-   * before the request is rejected with "408 Request Timeout". (default: 500)
+   * before the request is rejected with "408 Request Timeout". Accepts finite
+   * numbers from 0 to 2,147,483,647. Omit or set to 0 to use the 500 ms default.
+   * Router endpoints truncate positive fractional values to whole milliseconds,
+   * with a minimum of 1 ms.
    */
   readBodyMaxTime?: number,
 
   /**
    * Maximum size (in bytes) allowed while reading an HTTP request body on
    * router endpoints before the request is rejected with "413 Payload Too Large".
-   * (default: 1 MiB)
+   * Accepts non-negative safe integers and defaults to 1 MiB. Set to 0 to
+   * allow only empty bodies.
    */
   readBodyMaxSize?: number,
 
@@ -146,8 +159,8 @@ export class uWebSocketsTransport extends Transport {
 
     // not uWS.WebSocketBehavior options — must not be spread into app.ws()
     const { readBodyMaxTime, readBodyMaxSize, beforeUpgrade, ...wsOptions } = options;
-    if (readBodyMaxTime !== undefined && (!Number.isInteger(readBodyMaxTime) || readBodyMaxTime <= 0 || readBodyMaxTime > MAX_TIMEOUT_MS)) {
-      throw new RangeError(`readBodyMaxTime must be a positive integer <= ${MAX_TIMEOUT_MS}`);
+    if (readBodyMaxTime !== undefined && (!Number.isFinite(readBodyMaxTime) || readBodyMaxTime < 0 || readBodyMaxTime > MAX_TIMEOUT_MS)) {
+      throw new RangeError(`readBodyMaxTime must be a finite number between 0 and ${MAX_TIMEOUT_MS}`);
     }
     if (readBodyMaxSize !== undefined && (!Number.isSafeInteger(readBodyMaxSize) || readBodyMaxSize < 0)) {
       throw new RangeError('readBodyMaxSize must be a non-negative safe integer');
@@ -294,6 +307,8 @@ export class uWebSocketsTransport extends Transport {
   }
 
   public bindRouter(router: Router) {
+    const readBodyMaxTime = Math.max(1, Math.trunc(this._readBodyMaxTime || DEFAULT_READ_BODY_MAX_TIME));
+
     const getCorsHeaders = (requestHeaders: Headers) => {
       return Object.assign(
         {},
@@ -376,7 +391,7 @@ export class uWebSocketsTransport extends Transport {
             contentLength,
             hasTransferEncoding,
             abortController.signal,
-            this._readBodyMaxTime ?? DEFAULT_READ_BODY_MAX_TIME,
+            readBodyMaxTime,
             this._readBodyMaxSize ?? DEFAULT_READ_BODY_MAX_SIZE,
           );
 
