@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import jsonwebtoken, { type JwtPayload, type Jwt, type VerifyOptions } from 'jsonwebtoken';
 import { expressjwt } from 'express-jwt';
 import { APIError, createMiddleware, type MiddlewareOptions, type MiddlewareInputContext } from '@colyseus/better-call';
@@ -45,6 +46,33 @@ export const JWT = {
   verify: function <T = JwtPayload | Jwt | string>(token: string, options?: VerifyOptions) {
     return new Promise<T>((resolve, reject) => {
       jsonwebtoken.verify(token, getJWTSecret(), options || JWT.settings.verify, function (err, decoded) {
+        if (err) reject(err);
+        resolve(decoded as T);
+      });
+    });
+  },
+
+  /**
+   * Sign a single-purpose token (password reset, email confirmation, ...).
+   * The key is derived from the secret and `purpose`, so only `verifyFor()`
+   * with the same purpose accepts it: a session token never stands in for one,
+   * whatever claims it carries.
+   */
+  signFor: function (purpose: string, payload: any, options: jsonwebtoken.SignOptions = {}) {
+    return new Promise<string>((resolve, reject) => {
+      jsonwebtoken.sign(payload, getPurposeSecret(purpose), { ...options, algorithm: 'HS256' }, (err, token) => {
+        if (err) reject(err.message);
+        resolve(token);
+      });
+    });
+  },
+
+  /**
+   * Verify a token signed by `signFor()` with the same `purpose`.
+   */
+  verifyFor: function <T = JwtPayload>(purpose: string, token: string) {
+    return new Promise<T>((resolve, reject) => {
+      jsonwebtoken.verify(token, getPurposeSecret(purpose), { algorithms: ['HS256'] }, function (err, decoded) {
         if (err) reject(err);
         resolve(decoded as T);
       });
@@ -125,4 +153,12 @@ function getJWTSecret() {
   }
 
   return JWT.settings.secret;
+}
+
+function getPurposeSecret(purpose: string) {
+  const secret = getJWTSecret();
+  if (typeof secret !== 'string' && !Buffer.isBuffer(secret)) {
+    throw new Error("single-purpose tokens need 'JWT.settings.secret' to be a string or Buffer.");
+  }
+  return createHmac('sha256', secret).update(purpose).digest();
 }

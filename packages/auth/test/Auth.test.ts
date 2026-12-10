@@ -69,6 +69,50 @@ describe("Auth", () => {
     });
   });
 
+  describe("single-purpose tokens", () => {
+    it("rejects a session token as a reset or confirm-email token", async () => {
+      let called = false;
+      auth.settings.onResetPassword = async () => { called = true; return true; };
+      auth.settings.onEmailConfirmed = async () => { called = true; };
+
+      const signIn = await post("/auth/anonymous", {
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ options: { email: "x@y.z" } }),
+      });
+      const token = signIn.data.token;
+
+      const reset = await post("/auth/reset-password", {
+        redirect: false,
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: `token=${token}&password=newpass1`,
+      });
+      const confirm = await get(`/auth/confirm-email?token=${token}`, { redirect: false });
+
+      auth.settings.onResetPassword = undefined;
+      auth.settings.onEmailConfirmed = undefined;
+
+      assert.match(reset.headers.location, /error=/);
+      assert.match(confirm.headers.location, /error=/);
+      assert.strictEqual(called, false);
+    });
+
+    it("accepts its own reset token", async () => {
+      let resetEmail: string;
+      auth.settings.onResetPassword = async (email) => { resetEmail = email; return true; };
+
+      const token = await JWT.signFor("reset-password", { email: "x@y.z" }, { expiresIn: "5m" });
+      const reset = await post("/auth/reset-password", {
+        redirect: false,
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: `token=${token}&password=newpass1`,
+      });
+      auth.settings.onResetPassword = undefined;
+
+      assert.match(reset.headers.location, /success=/);
+      assert.strictEqual(resetEmail, "x@y.z");
+    });
+  });
+
   describe("email/password", () => {
     it("onRegister: should allow to register", async () => {
       const register = await post("/auth/register", {

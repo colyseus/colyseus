@@ -61,6 +61,7 @@ const htmlTemplatePath = [
 ].find((filePath) => existsSync(filePath));
 
 const RESET_PASSWORD_TOKEN_EXPIRATION_MINUTES = 30;
+const CONFIRM_EMAIL_TOKEN_EXPIRATION = '7d';
 
 export const auth = {
   /**
@@ -281,7 +282,9 @@ export const auth = {
 
         // Call `onSendEmailConfirmation` callback, if defined.
         if (typeof (auth.settings.onSendEmailConfirmation) === "function") {
-          const confirmEmailLink = `${auth.backend_url}${auth.prefix}/confirm-email?token=${token}`;
+          // not the session token: the registrant gets that one in the response
+          const confirmToken = await JWT.signFor('confirm-email', { email }, { expiresIn: CONFIRM_EMAIL_TOKEN_EXPIRATION });
+          const confirmEmailLink = `${auth.backend_url}${auth.prefix}/confirm-email?token=${confirmToken}`;
           const html = (await fs.readFile(path.join(htmlTemplatePath, "address-confirmation-email.html"), "utf-8"))
             .replace("[LINK]", confirmEmailLink);
 
@@ -309,7 +312,7 @@ export const auth = {
 
       try {
         const token = (req.query.token || "").toString();
-        const data = await JWT.verify<{ email: string }>(token);
+        const data = await JWT.verifyFor<{ email: string }>('confirm-email', token);
 
         await auth.settings.onEmailConfirmed(data.email);
         res.redirect(auth.prefix + "/confirm-email?success=" + encodeURIComponent("Email confirmed successfully!"));
@@ -360,7 +363,7 @@ export const auth = {
           throw new Error("email_not_found");
         }
 
-        const token = await JWT.sign({ email }, { expiresIn: `${RESET_PASSWORD_TOKEN_EXPIRATION_MINUTES}m` });
+        const token = await JWT.signFor('reset-password', { email }, { expiresIn: `${RESET_PASSWORD_TOKEN_EXPIRATION_MINUTES}m` });
         const passwordResetLink = `${auth.backend_url}${auth.prefix}/reset-password?token=${token}`;
         const html = (await fs.readFile(path.join(htmlTemplatePath, "reset-password-email.html"), "utf-8"))
           .replace("[LINK]", passwordResetLink);
@@ -399,7 +402,7 @@ export const auth = {
       const password = req.body.password;
 
       try {
-        const data = await JWT.verify<{ email: string }>(token);
+        const data = await JWT.verifyFor<{ email: string }>('reset-password', token);
 
         if (matchMaker.presence?.get("reset-password:" + token)) {
           throw new Error("token_already_used");
