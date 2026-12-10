@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.7
+
+- Hardened admin sessions and password-reset links. Operators need to sign in again after upgrading. Requires `@colyseus/auth` 0.18.5. Thanks @orshih6!
+
 ## 0.18.6
 
 - `require()` of this package now resolves to the same ESM build `import` gets, so a process that uses both no longer loads two copies. [#979](https://github.com/colyseus/colyseus/issues/979)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.6
+
+- Hardened anonymous sign-in: `options` can no longer override the stored user's columns. Thanks @orshih6!
+
 ## 0.18.5
 
 - Reloading server code under `colyseus/vite` no longer corrupts a file-backed PGlite database (lost rows, or duplicates under one primary key). `GameDatabase` instances on the same data dir now share one PGlite connection.

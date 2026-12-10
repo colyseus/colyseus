@@ -341,7 +341,7 @@ export function authEndpoints(opts: AuthEndpointsOptions): Record<string, Endpoi
           if (user) {
             const tv = await database.auth.getTokenVersion(user.id);
             const claims: ResetTokenClaims = { sub: user.id, kind: 'reset', tv };
-            const token = await JWT.sign(claims, { expiresIn: RESET_TOKEN_TTL_SECONDS });
+            const token = await JWT.signFor('admin-reset', claims, { expiresIn: RESET_TOKEN_TTL_SECONDS });
             // Mount-aware base so the link lands on the panel wherever it is served
             const { base } = externalUiConfig(ctx.getHeader, { uiPath, apiPath });
             const url = `${base}reset?token=${encodeURIComponent(token)}`;
@@ -380,7 +380,7 @@ export function authEndpoints(opts: AuthEndpointsOptions): Record<string, Endpoi
 
         let claims: ResetTokenClaims;
         try {
-          claims = await JWT.verify<ResetTokenClaims>(body.token);
+          claims = await JWT.verifyFor<ResetTokenClaims>('admin-reset', body.token);
         } catch {
           return errorResponse(400, 'invalid or expired reset token');
         }

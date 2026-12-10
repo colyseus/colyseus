@@ -46,6 +46,11 @@ describe('sessions', () => {
       assert.equal(session, null);
     });
 
+    it('returns null for a token that was not signed as a session', async () => {
+      const token = await JWT.sign({ userId: 'u1', role: 'admin' });
+      assert.equal(await verifySession(token), null);
+    });
+
     it('returns null for garbage', async () => {
       assert.equal(await verifySession(''), null);
       assert.equal(await verifySession('not-a-jwt'), null);

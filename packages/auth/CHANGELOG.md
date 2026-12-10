@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.5
+
+- Hardened password-reset and email-confirmation tokens. Links sent before upgrading stop working, and confirmation links now expire after 7 days. If you build these links yourself, sign them with the new `JWT.signFor()` / `JWT.verifyFor()`. Thanks @orshih6!
+
 ## 0.18.4
 
 - A browser holding an auth token from another app on the same origin can now join rooms in a project that doesn't use auth: the token is ignored when no JWT secret is configured.

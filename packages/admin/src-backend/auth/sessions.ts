@@ -54,12 +54,12 @@ export async function signSession(
   config: SessionConfig = {},
 ): Promise<string> {
   const ttl = config.ttlSeconds ?? DEFAULT_TTL_SECONDS;
-  return JWT.sign(payload, { expiresIn: ttl });
+  return JWT.signFor('admin-session', payload, { expiresIn: ttl });
 }
 
 export async function verifySession(token: string): Promise<AdminSession | null> {
   try {
-    return await JWT.verify<AdminSession>(token);
+    return await JWT.verifyFor<AdminSession>('admin-session', token);
   } catch {
     return null;
   }

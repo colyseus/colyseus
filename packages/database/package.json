@@ -1,6 +1,6 @@
 {
   "name": "@colyseus/database",
-  "version": "0.18.5",
+  "version": "0.18.6",
   "type": "module",
   "description": "Database-first game backend features for Colyseus (auth, configs, cloud saves)",
   "input": "./src/index.ts",

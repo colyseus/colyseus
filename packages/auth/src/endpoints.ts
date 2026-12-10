@@ -17,6 +17,7 @@ function redirect(to: string): Response {
 }
 
 const RESET_PASSWORD_TOKEN_EXPIRATION_MINUTES = 30;
+const CONFIRM_EMAIL_TOKEN_EXPIRATION = '7d';
 const MIN_PASSWORD_LENGTH = 6;
 
 // Login + forgot-password accept email as plain string (no format check) so
@@ -141,7 +142,9 @@ export function registerEndpoint(prefix: string = auth.prefix) {
 
       if (typeof auth.settings.onSendEmailConfirmation === 'function') {
         ensureBackendUrl(ctx);
-        const confirmEmailLink = `${auth.backend_url}${prefix}/confirm-email?token=${token}`;
+        // not the session token: the registrant gets that one in the response
+        const confirmToken = await JWT.signFor('confirm-email', { email }, { expiresIn: CONFIRM_EMAIL_TOKEN_EXPIRATION });
+        const confirmEmailLink = `${auth.backend_url}${prefix}/confirm-email?token=${confirmToken}`;
         const filledHtml = (await readTemplate('address-confirmation-email.html'))
           .replace('[LINK]', confirmEmailLink);
         await auth.settings.onSendEmailConfirmation(email, filledHtml, confirmEmailLink);
@@ -204,7 +207,7 @@ export function forgotPasswordEndpoint(prefix: string = auth.prefix) {
       if (!user) { throw new Error('email_not_found'); }
 
       ensureBackendUrl(ctx);
-      const token = await JWT.sign({ email }, { expiresIn: `${RESET_PASSWORD_TOKEN_EXPIRATION_MINUTES}m` });
+      const token = await JWT.signFor('reset-password', { email }, { expiresIn: `${RESET_PASSWORD_TOKEN_EXPIRATION_MINUTES}m` });
       const passwordResetLink = `${auth.backend_url}${prefix}/reset-password?token=${token}`;
       const filledHtml = (await readTemplate('reset-password-email.html')).replace('[LINK]', passwordResetLink);
 
@@ -245,7 +248,7 @@ export function resetPasswordPostEndpoint(prefix: string = auth.prefix) {
     const { token, password } = ctx.body;
 
     try {
-      const data = await JWT.verify<{ email: string }>(token);
+      const data = await JWT.verifyFor<{ email: string }>('reset-password', token);
 
       if (matchMaker.presence?.get('reset-password:' + token)) {
         throw new Error('token_already_used');
@@ -281,7 +284,7 @@ export function confirmEmailEndpoint(prefix: string = auth.prefix) {
 
     try {
       const token = ctx.query.token ?? '';
-      const data = await JWT.verify<{ email: string }>(token);
+      const data = await JWT.verifyFor<{ email: string }>('confirm-email', token);
       await auth.settings.onEmailConfirmed(data.email);
       return redirect(`${prefix}/confirm-email?success=` + encodeURIComponent('Email confirmed successfully!'));
     } catch (e: any) {

@@ -231,7 +231,7 @@ export class AuthService<T extends UsersTableShape = UsersTableShape> {
       updatedAt: new Date(),
     }).returning();
 
-    return { ...row, ...options };
+    return { ...options, ...row }; // row wins: options are caller-supplied
   }
 
   /**

@@ -50,7 +50,9 @@ describe('GameDatabaseOptions.db (bring your own drizzle instance)', () => {
     const db = new GameDatabase({ db: userDrizzle() });
     await db.boot();
 
-    const user: any = await db.auth.settings.onRegisterAnonymously!({} as any);
+    const user: any = await db.auth.settings.onRegisterAnonymously!({ id: 'forged', tokenVersion: 9 } as any);
+    assert.notEqual(user.id, 'forged');
+    assert.notEqual(user.tokenVersion, 9);
     await db.saves.save(user.id, { level: 7 });
     const loaded = await db.saves.load(user.id);
     assert.deepEqual(loaded?.data, { level: 7 });

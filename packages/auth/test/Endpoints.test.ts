@@ -196,12 +196,31 @@ describe('auth.endpoints()', () => {
       assert.match(location, /\/auth\/reset-password\?token=invalid&error=/);
     });
 
+    it('rejects a session token as a reset or confirm-email token', async () => {
+      let called = false;
+      const previousReset = auth.settings.onResetPassword;
+      const previousConfirmed = auth.settings.onEmailConfirmed;
+      auth.settings.onResetPassword = async () => { called = true; return true; };
+      auth.settings.onEmailConfirmed = async () => { called = true; };
+
+      const { token } = await anonymousEndpoint()({ body: { options: { email: 'x@y.z' } } }) as any;
+      const reset = await resetPasswordPostEndpoint()({ body: { token, password: 'newpass1' } });
+      const confirm = await confirmEmailEndpoint()({ query: { token } });
+
+      auth.settings.onResetPassword = previousReset;
+      auth.settings.onEmailConfirmed = previousConfirmed;
+
+      assert.match(reset.headers.get('location') || '', /error=/);
+      assert.match(confirm.headers.get('location') || '', /error=/);
+      assert.strictEqual(called, false);
+    });
+
     it('POST /auth/reset-password redirects to success when token is valid', async () => {
       let resetCalledWith: string | null = null;
       const previous = auth.settings.onResetPassword;
       auth.settings.onResetPassword = async (e) => { resetCalledWith = e; return true; };
 
-      const token = await JWT.sign({ email: 'x@y.z' }, { expiresIn: '5m' });
+      const token = await JWT.signFor('reset-password', { email: 'x@y.z' }, { expiresIn: '5m' });
       const res = await resetPasswordPostEndpoint()({
         body: { token, password: 'newpass1' },
       });
@@ -223,7 +242,7 @@ describe('auth.endpoints()', () => {
       const previous = auth.settings.onEmailConfirmed;
       auth.settings.onEmailConfirmed = async (e) => { confirmedEmail = e; };
 
-      const token = await JWT.sign({ email: 'confirm@me.com' }, { expiresIn: '5m' });
+      const token = await JWT.signFor('confirm-email', { email: 'confirm@me.com' }, { expiresIn: '5m' });
       const res = await confirmEmailEndpoint()({ query: { token } });
       assert.strictEqual(res.status, 302);
       const location = res.headers.get('location') || '';
