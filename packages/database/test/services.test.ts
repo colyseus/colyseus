@@ -121,13 +121,12 @@ for (const backend of BACKENDS) {
         assert.equal(upgraded.id, anon.id);
         assert.equal(upgraded.anonymous, false);
 
-        await assert.rejects(
-          () => s.onRegisterWithEmailAndPassword!('taken-over@example.com', 'hash-2', { upgradingToken: { id: anon.id } }),
-          /already_registered/,
-        );
+        // a registered account's token registers a second account, and leaves the first alone
+        await s.onRegisterWithEmailAndPassword!('second@example.com', 'hash-2', { upgradingToken: { id: anon.id } });
+        const second: any = await s.onFindUserByEmail!('second@example.com');
+        assert.notEqual(second.id, anon.id);
         const after: any = await s.onFindUserByEmail!('upgraded@example.com');
         assert.equal(after.password, 'hash-1');
-        assert.equal(await s.onFindUserByEmail!('taken-over@example.com'), null);
 
         // stale token (no such row): a normal registration
         await s.onRegisterWithEmailAndPassword!('fresh@example.com', 'hash-3', { upgradingToken: { id: 'gone' } });

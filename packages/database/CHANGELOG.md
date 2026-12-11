@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.8
+
+- Fix `/auth/register` failing with `already_registered` when the client still holds the token of a registered account (0.18.7). It creates a new account, and only an anonymous account is upgraded in place.
+
 ## 0.18.7
 
 - Hardened the anonymous-to-email upgrade: only an anonymous account can be upgraded, and registering with the token of an already registered account now fails with `already_registered`. Thanks Madhava (Qedix)!

@@ -199,10 +199,7 @@ export class AuthService<T extends UsersTableShape = UsersTableShape> {
           .where(and(eq(this.users.id, userId), eq(this.users.anonymous, true)))
           .returning();
         if (upgraded) { return; }
-
-        // a registered account is not upgradable; a stale token falls through
-        const [existing] = await this.db.select().from(this.users).where(eq(this.users.id, userId)).limit(1);
-        if (existing) { throw new Error('already_registered'); }
+        // not an anonymous row (registered account, stale token): a normal registration
       }
     }
 
