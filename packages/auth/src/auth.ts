@@ -263,7 +263,9 @@ export const auth = {
         }
 
         // Build options
-        const options: MayHaveUpgradeToken = req.body.options || {};
+        // upgradingToken only ever comes from a verified Authorization header
+        const options: MayHaveUpgradeToken = { ...req.body.options };
+        delete options.upgradingToken;
 
         // Verify Authorization header, if present.
         if (req.headers.authorization) {
@@ -384,7 +386,7 @@ export const auth = {
 
         const htmlForm = (await fs.readFile(path.join(htmlTemplatePath, "reset-password-form.html"), "utf-8"))
           .replace("[ACTION]", auth.prefix + "/reset-password")
-          .replace("[TOKEN]", token);
+          .replace("[TOKEN]", () => token.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`));
 
         res
           .set("content-type", "text/html")
@@ -424,7 +426,7 @@ export const auth = {
         res.redirect(auth.prefix + "/reset-password?success=" + encodeURIComponent("Password reset successfully!"));
 
       } catch (e: any) {
-        res.redirect(auth.prefix + "/reset-password?token=" + token + "&error=" + e.message);
+        res.redirect(auth.prefix + "/reset-password?token=" + encodeURIComponent(token) + "&error=" + encodeURIComponent(e.message));
       }
     });
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.10
+
+- Hardened the room state editor against unsafe paths. Thanks Madhava (Qedix)!
+
 ## 0.17.9
 
 - No longer requires the latest `@colyseus/core`: any 0.17 version works.

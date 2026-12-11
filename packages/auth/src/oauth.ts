@@ -127,11 +127,12 @@ export const oauth = {
           next();
 
         } else {
+          const shownId = String(providerId).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
           if (process.env.NODE_ENV === "production") {
             //
             // Production environment:
             //
-            res.send(`Missing OAuth provider configuration for "${providerId}".`);
+            res.send(`Missing OAuth provider configuration for "${shownId}".`);
 
           } else {
             //
@@ -143,15 +144,15 @@ export const oauth = {
             res.send(`<!doctype html>
 <html>
 <head>
-<title>Missing "${providerId}" provider configuration</title>
+<title>Missing "${shownId}" provider configuration</title>
 <style>p { font-family: -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif,"Apple Color Emoji","Segoe UI Emoji"; }</style>
 </head>
 <body>
-<p>Missing config for "${providerId}" OAuth provider.</p>
+<p>Missing config for "${shownId}" OAuth provider.</p>
 <hr />
 <p><small><strong>Config example:</strong></small></p>
 <pre><code>import { auth } from "@colyseus/auth";<br />
-auth.oauth.addProvider("${providerId}", {
+auth.oauth.addProvider("${shownId}", {
   key: "xxx",
   secret: "xxx",
 });
@@ -215,7 +216,7 @@ ${(providerUrl) ? `<hr/><p><small><em>(Get your keys from <a href="${providerUrl
          * I believe it is safe to use "*" in the origin here, since the token and origin are already validated by the OAuth provider.
          * => https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage
          */
-        res.send(`<!DOCTYPE html><html><head><script type="text/javascript">window.opener.postMessage(${JSON.stringify(response)}, '*');</script></head><body></body></html>`);
+        res.send(`<!DOCTYPE html><html><head><script type="text/javascript">window.opener.postMessage(${JSON.stringify(response).replace(/</g, '\\u003c')}, '*');</script></head><body></body></html>`);
         res.end();
       });
     });

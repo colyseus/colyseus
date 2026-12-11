@@ -96,6 +96,20 @@ describe("Auth", () => {
       assert.strictEqual(called, false);
     });
 
+    it("ignores an upgradingToken sent in the body", async () => {
+      await post("/auth/register", {
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: "body@upgrade.io", password: passwordPlainText, options: { upgradingToken: { id: 1 }, extra: 1 } }),
+      });
+      assert.strictEqual(onRegisterOptions.upgradingToken, undefined);
+      assert.strictEqual(onRegisterOptions.extra, 1);
+    });
+
+    it("escapes the token in the reset-password form", async () => {
+      const form = await get(`/auth/reset-password?token=${encodeURIComponent('"><script>alert(1)</script>')}`);
+      assert.ok(!form.data.includes("<script>alert(1)"));
+    });
+
     it("accepts its own reset token", async () => {
       let resetEmail: string;
       auth.settings.onResetPassword = async (email) => { resetEmail = email; return true; };
