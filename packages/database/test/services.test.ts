@@ -113,6 +113,27 @@ for (const backend of BACKENDS) {
         assert.equal(u.anonymous, true);
       });
 
+      it('upgrades an anonymous user, never a registered one', async () => {
+        const s = db.auth.settings;
+        const anon: any = await s.onRegisterAnonymously!({} as any);
+        await s.onRegisterWithEmailAndPassword!('upgraded@example.com', 'hash-1', { upgradingToken: { id: anon.id } });
+        const upgraded: any = await s.onFindUserByEmail!('upgraded@example.com');
+        assert.equal(upgraded.id, anon.id);
+        assert.equal(upgraded.anonymous, false);
+
+        await assert.rejects(
+          () => s.onRegisterWithEmailAndPassword!('taken-over@example.com', 'hash-2', { upgradingToken: { id: anon.id } }),
+          /already_registered/,
+        );
+        const after: any = await s.onFindUserByEmail!('upgraded@example.com');
+        assert.equal(after.password, 'hash-1');
+        assert.equal(await s.onFindUserByEmail!('taken-over@example.com'), null);
+
+        // stale token (no such row): a normal registration
+        await s.onRegisterWithEmailAndPassword!('fresh@example.com', 'hash-3', { upgradingToken: { id: 'gone' } });
+        assert.ok(await s.onFindUserByEmail!('fresh@example.com'));
+      });
+
       it('anonymous/oauth registration returns tokenVersion so bans invalidate the JWT', async () => {
         // The signed JWT payload is whatever these callbacks return —
         // if they drop `tokenVersion`, `GameDatabase.revocationCheck`

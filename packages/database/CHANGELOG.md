@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.7
+
+- Hardened the anonymous-to-email upgrade: only an anonymous account can be upgraded, and registering with the token of an already registered account now fails with `already_registered`. Thanks Madhava (Qedix)!
+
 ## 0.18.6
 
 - Hardened anonymous sign-in: `options` can no longer override the stored user's columns. Thanks @orshih6!

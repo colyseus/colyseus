@@ -67,6 +67,16 @@ describe('auth.endpoints()', () => {
     };
   });
 
+  describe('POST /auth/register upgradingToken', () => {
+    it('ignores an upgradingToken sent in the body', async () => {
+      await registerEndpoint()({
+        body: { email: 'body@upgrade.io', password: passwordPlainText, options: { upgradingToken: { id: 1 }, extra: 1 } as any },
+      });
+      assert.strictEqual(onRegisterOptions.upgradingToken, undefined);
+      assert.strictEqual(onRegisterOptions.extra, 1);
+    });
+  });
+
   describe('POST /auth/anonymous', () => {
     it('returns an anonymous user + token', async () => {
       const data = await anonymousEndpoint()({ body: {} });
@@ -185,6 +195,12 @@ describe('auth.endpoints()', () => {
       const body = await res.text();
       assert.match(body, /abc123/);
       assert.match(body, /\/auth\/reset-password/);
+    });
+
+    it('GET /auth/reset-password escapes the token', async () => {
+      const res = await resetPasswordGetEndpoint()({ query: { token: '"><script>alert(1)</script>' } });
+      const body = await res.text();
+      assert.ok(!body.includes('<script>alert(1)'));
     });
 
     it('POST /auth/reset-password redirects to error when token is invalid', async () => {

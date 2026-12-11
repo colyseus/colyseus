@@ -63,7 +63,8 @@ function readHelpUrls(): Record<string, string> {
   } catch { return {}; }
 }
 
-function missingProviderHelp(providerId: string): Response {
+function missingProviderHelp(rawProviderId: string): Response {
+  const providerId = rawProviderId.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   if (process.env.NODE_ENV === 'production') {
     return new Response(`Missing OAuth provider configuration for "${providerId}".`);
   }
@@ -92,7 +93,7 @@ ${providerUrl ? `<hr/><p><small><em>(Get your keys from <a href="${providerUrl}"
 
 function postMessageHtml(payload: unknown): Response {
   return new Response(
-    `<!DOCTYPE html><html><head><script type="text/javascript">window.opener.postMessage(${JSON.stringify(payload)}, '*');</script></head><body></body></html>`,
+    `<!DOCTYPE html><html><head><script type="text/javascript">window.opener.postMessage(${JSON.stringify(payload).replace(/</g, '\\u003c')}, '*');</script></head><body></body></html>`,
     { headers: { 'content-type': 'text/html; charset=utf-8' } },
   );
 }

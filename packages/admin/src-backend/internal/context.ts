@@ -61,7 +61,9 @@ export async function guard(
     return null;
   }
 
-  const ok = await ctx.database.moderation.can(userId, action, resource);
+  // players share the auth table with operators: no panel access at all
+  const ok = (await ctx.database.moderation.getRole(userId)) !== 'user'
+    && await ctx.database.moderation.can(userId, action, resource);
   if (!ok) {
     // Stale-cookie self-heal: cookie says admin, live DB disagrees
     // (roles row wiped or demoted). Clear the cookie and tag the

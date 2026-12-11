@@ -22,11 +22,11 @@ export function actionEndpoint(ctx: EndpointContext): Endpoint {
       const userId = await ctx.resolveUserId({ getHeader: reqCtx.getHeader });
       if (ctx.enforceRbac) {
         if (!userId) { return errorResponse(401, 'not authenticated — sign in at /admin/login'); }
-        if (found.roles && found.roles.length > 0) {
-          const role = await ctx.database.moderation.getRole(userId);
-          if (!found.roles.includes(role)) {
-            return errorResponse(403, `forbidden: action '${actionName}' on '${resource}'`);
-          }
+        // no `roles` on the action = any operator, never a player
+        const role = await ctx.database.moderation.getRole(userId);
+        const allowed = found.roles?.length ? found.roles.includes(role) : role !== 'user';
+        if (!allowed) {
+          return errorResponse(403, `forbidden: action '${actionName}' on '${resource}'`);
         }
       }
 

@@ -101,6 +101,9 @@ function pruneLargeStrings(value: any, path: (string | number)[], truncated: str
     }
 };
 
+// never walked or assigned through plain property access
+const UNSAFE_KEYS = new Set<string | number>(['__proto__', 'constructor', 'prototype']);
+
 function getChild(parent: any, key: string | number) {
     if (typeof parent.at === 'function' && typeof key === 'number') {
         return parent.at(key);
@@ -108,6 +111,7 @@ function getChild(parent: any, key: string | number) {
     if (typeof parent.get === 'function') {
         return parent.get(String(key));
     }
+    if (UNSAFE_KEYS.has(key)) return undefined;
     return parent[key];
 }
 
@@ -121,7 +125,7 @@ function getChild(parent: any, key: string | number) {
     const property = path[path.length - 1];
     if (typeof current.set === 'function') {
         current.set(String(property), value);
-    } else {
+    } else if (!UNSAFE_KEYS.has(property)) {
         current[property] = value;
     }
 };
@@ -136,7 +140,7 @@ function getChild(parent: any, key: string | number) {
     const property = path[path.length - 1];
     if (typeof current.delete === 'function') {
         current.delete(String(property));
-    } else {
+    } else if (!UNSAFE_KEYS.has(property)) {
         current[property] = undefined;
     }
 };

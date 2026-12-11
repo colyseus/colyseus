@@ -31,6 +31,9 @@ import { Room } from '@colyseus/core';
  * `.at()` for numeric keys so negative indices keep working on
  * `ArraySchema`.
  */
+// never walked or assigned through plain property access
+const UNSAFE_KEYS = new Set<string | number>(['__proto__', 'constructor', 'prototype']);
+
 function getChild(parent: any, key: string | number): any {
   if (parent === null || parent === undefined) { return undefined; }
   if (typeof parent.at === 'function' && typeof key === 'number') {
@@ -39,6 +42,7 @@ function getChild(parent: any, key: string | number): any {
   if (typeof parent.get === 'function') {
     return parent.get(String(key));
   }
+  if (UNSAFE_KEYS.has(key)) { return undefined; }
   return parent[key];
 }
 
@@ -55,7 +59,7 @@ function getChild(parent: any, key: string | number): any {
   const property = path[path.length - 1];
   if (typeof current.set === 'function') {
     current.set(String(property), value);
-  } else {
+  } else if (!UNSAFE_KEYS.has(property)) {
     current[property as any] = value;
   }
 };
@@ -72,7 +76,7 @@ function getChild(parent: any, key: string | number): any {
   const property = path[path.length - 1];
   if (typeof current.delete === 'function') {
     current.delete(String(property));
-  } else {
+  } else if (!UNSAFE_KEYS.has(property)) {
     // For top-level Schema fields, `delete state.field` is a no-op —
     // @colyseus/schema defines fields via getters/setters, so the
     // `delete` operator can't actually remove them, and the change

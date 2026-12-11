@@ -12,6 +12,9 @@ import { readTemplate } from './templates.ts';
 function html(body: string, status = 200): Response {
   return new Response(body, { status, headers: { 'content-type': 'text/html; charset=utf-8' } });
 }
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
 function redirect(to: string): Response {
   return new Response(null, { status: 302, headers: { location: to } });
 }
@@ -127,7 +130,9 @@ export function registerEndpoint(prefix: string = auth.prefix) {
     try {
       if (existingUser) { throw new Error('email_already_in_use'); }
 
-      const options: MayHaveUpgradeToken = (ctx.body.options as any) || {};
+      // upgradingToken only ever comes from a verified Authorization header
+      const options: MayHaveUpgradeToken = { ...(ctx.body.options as any) };
+      delete options.upgradingToken;
       const authHeader = ctx.getHeader('authorization');
       if (authHeader) {
         const token = authHeader.startsWith('Bearer ') ? authHeader.substring(7) : undefined;
@@ -228,7 +233,7 @@ export function resetPasswordGetEndpoint(prefix: string = auth.prefix) {
       const token = ctx.query.token ?? '';
       const filled = (await readTemplate('reset-password-form.html'))
         .replace('[ACTION]', `${prefix}/reset-password`)
-        .replace('[TOKEN]', token);
+        .replace('[TOKEN]', () => escapeHtml(token));
       return html(filled);
     } catch (e: any) {
       logger.debug(e);
@@ -264,7 +269,7 @@ export function resetPasswordPostEndpoint(prefix: string = auth.prefix) {
 
       return redirect(`${prefix}/reset-password?success=` + encodeURIComponent('Password reset successfully!'));
     } catch (e: any) {
-      return redirect(`${prefix}/reset-password?token=${token}&error=` + encodeURIComponent(e.message));
+      return redirect(`${prefix}/reset-password?token=${encodeURIComponent(token)}&error=` + encodeURIComponent(e.message));
     }
   });
 }

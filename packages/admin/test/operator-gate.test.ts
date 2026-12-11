@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert';
 import { describe, it } from 'node:test';
-import { requireOperator } from '../src-backend/internal/context.ts';
+import { guard, requireOperator } from '../src-backend/internal/context.ts';
 
 type Role = 'admin' | 'mod' | 'user';
 
@@ -62,5 +62,25 @@ describe('requireOperator', () => {
       reqCtx,
     );
     assert.equal(res, null);
+  });
+});
+
+describe('guard', () => {
+  // can() answers true for list/read whatever the role, like the real one does for a player
+  const ctx = (role: Role): any => ({
+    enforceRbac: true,
+    resources: {},
+    resolveUserId: async () => 'u1',
+    database: { moderation: { getRole: async () => role, can: async () => true } },
+  });
+  const req = { getHeader: (_: string) => null };
+
+  it('rejects a plain user-role account on a table read', async () => {
+    const res = await guard(ctx('user'), req, 'read', 'users');
+    assert.equal(res?.status, 403);
+  });
+
+  it('still defers to can() for operators', async () => {
+    assert.equal(await guard(ctx('mod'), req, 'read', 'users'), null);
   });
 });

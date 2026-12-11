@@ -17,7 +17,7 @@ export interface ResourceAction {
     row: any,
     ctx: { userId: string; resource: string },
   ) => Promise<unknown> | unknown;
-  /** Restrict to roles; admin always has access via the default policy. */
+  /** Restrict to roles. Omitted: any operator (admin or mod). */
   roles?: Role[];
   /** If true, requires a row id; UI shows it as a row-level action. */
   perRow?: boolean;

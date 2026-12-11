@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.8
+
+- Hardened panel access: accounts without the `admin` or `mod` role can no longer sign in or read through the API, and a custom action without `roles` is limited to admins and mods. The room state editor also rejects unsafe paths. Thanks Madhava (Qedix)!
+
 ## 0.18.7
 
 - Hardened admin sessions and password-reset links. Operators need to sign in again after upgrading. Requires `@colyseus/auth` 0.18.5. Thanks @orshih6!

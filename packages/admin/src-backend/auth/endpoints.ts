@@ -274,6 +274,10 @@ export function authEndpoints(opts: AuthEndpointsOptions): Record<string, Endpoi
       }
 
       const role = await database.moderation.getRole(user.id);
+      if (role === 'user') {
+        await tryAuditAuth('auth.login_failed', user.id, ctx, { email: body.email, reason: 'not_operator' });
+        return errorResponse(403, 'forbidden: the admin panel requires an operator role');
+      }
       const tv = await database.auth.getTokenVersion(user.id);
       const token = await signSession({ userId: user.id, role, tv }, session);
       await tryAuditAuth('auth.login', user.id, ctx, { email: body.email });

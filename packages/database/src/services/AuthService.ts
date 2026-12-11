@@ -1,4 +1,4 @@
-import { eq, sql, type InferSelectModel } from 'drizzle-orm';
+import { and, eq, sql, type InferSelectModel } from 'drizzle-orm';
 import { generateId } from '@colyseus/core';
 import type { AuthSettings } from '@colyseus/auth';
 import type { UsersTableShape } from '../types.ts';
@@ -188,7 +188,7 @@ export class AuthService<T extends UsersTableShape = UsersTableShape> {
       const userId = tokenData.id || tokenData.anonymousId;
 
       if (userId) {
-        await this.db
+        const [upgraded] = await this.db
           .update(this.users)
           .set({
             email,
@@ -196,8 +196,13 @@ export class AuthService<T extends UsersTableShape = UsersTableShape> {
             anonymous: false,
             updatedAt: new Date(),
           })
-          .where(eq(this.users.id, userId));
-        return;
+          .where(and(eq(this.users.id, userId), eq(this.users.anonymous, true)))
+          .returning();
+        if (upgraded) { return; }
+
+        // a registered account is not upgradable; a stale token falls through
+        const [existing] = await this.db.select().from(this.users).where(eq(this.users.id, userId)).limit(1);
+        if (existing) { throw new Error('already_registered'); }
       }
     }
 

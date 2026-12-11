@@ -1,6 +1,6 @@
 {
   "name": "@colyseus/monitor",
-  "version": "0.18.7",
+  "version": "0.18.8",
   "type": "module",
   "description": "Web Monitoring Panel for Colyseus",
   "input": "./src/index.ts",

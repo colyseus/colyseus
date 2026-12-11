@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.6
+
+- Hardened `/auth/register` and the reset-password and OAuth result pages. Thanks Madhava (Qedix)!
+
 ## 0.18.5
 
 - Hardened password-reset and email-confirmation tokens. Links sent before upgrading stop working, and confirmation links now expire after 7 days. If you build these links yourself, sign them with the new `JWT.signFor()` / `JWT.verifyFor()`. Thanks @orshih6!
