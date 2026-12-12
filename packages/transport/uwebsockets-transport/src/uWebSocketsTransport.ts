@@ -18,6 +18,87 @@ const noop = () => {};
 // stands in for an aborted uWS response: cork() never runs its callback
 const abortedResponse = { cork: noop };
 
+const DEFAULT_READ_BODY_MAX_TIME = 500;
+const DEFAULT_READ_BODY_MAX_SIZE = 1024 * 1024; // 1 MiB
+const MAX_TIMEOUT_MS = 2_147_483_647;
+const MAX_CONTENT_LENGTH_DIGITS = 18; // uWS HttpParser::toUnsignedInteger
+
+type ReadBodyResult =
+  | { ok: true; body: Buffer<ArrayBuffer> }
+  | { ok: false; status: 408 | 413 | 'aborted' };
+
+function readRequestBody(
+  res: uWebSockets.HttpResponse,
+  contentLength: string,
+  hasTransferEncoding: boolean,
+  signal: AbortSignal,
+  maxTimeMs: number,
+  maxBytes: number,
+): Promise<ReadBodyResult> {
+  if (signal.aborted) {
+    return Promise.resolve({ ok: false, status: 'aborted' });
+  }
+
+  // uWS has already normalized the header value. Apply its fixed-length parser's rules.
+  if (!hasTransferEncoding && contentLength.length > 0 &&
+      contentLength.length <= MAX_CONTENT_LENGTH_DIGITS && !/[^0-9]/.test(contentLength)) {
+    // Any rounding above MAX_SAFE_INTEGER still exceeds the configured byte cap.
+    const declaredLength = Number(contentLength);
+
+    // uWS may skip the terminal onData callback for fixed zero-length bodies
+    // when headers arrive across reads.
+    if (declaredLength === 0) {
+      return Promise.resolve({ ok: true, body: Buffer.alloc(0) });
+    }
+
+    if (declaredLength > maxBytes) {
+      return Promise.resolve({ ok: false, status: 413 });
+    }
+  }
+
+  return new Promise<ReadBodyResult>((resolve) => {
+    let settled = false;
+    let totalBytes = 0;
+    const chunks: Buffer[] = [];
+
+    const settle = (result: ReadBodyResult) => {
+      if (settled) { return; }
+      settled = true;
+      clearTimeout(timer);
+      signal.removeEventListener('abort', onAbort);
+      if (result.ok === false) { chunks.length = 0; }
+      resolve(result);
+    };
+
+    const onAbort = () => settle({ ok: false, status: 'aborted' });
+    signal.addEventListener('abort', onAbort, { once: true });
+
+    const deadline = performance.now() + maxTimeMs;
+    const timer = setTimeout(() => settle({ ok: false, status: 408 }), maxTimeMs);
+
+    res.onData((ab, isLast) => {
+      if (settled) { return; }
+
+      totalBytes += ab.byteLength;
+      if (totalBytes > maxBytes) {
+        settle({ ok: false, status: 413 });
+        return;
+      }
+
+      // uWS neuters `ab` once onData returns, so copy each non-empty chunk
+      if (ab.byteLength > 0) {
+        chunks.push(Buffer.from(new Uint8Array(ab)));
+      }
+
+      if (isLast) {
+        settle(performance.now() >= deadline
+          ? { ok: false, status: 408 }
+          : { ok: true, body: Buffer.concat(chunks, totalBytes) });
+      }
+    });
+  });
+}
+
 // uWS wants the status line before any header, and a synchronous cork callback
 function writeResponse(res: uWebSockets.HttpResponse, response: Response, body: ArrayBuffer) {
   res.cork(() => {
@@ -32,9 +113,20 @@ function writeResponse(res: uWebSockets.HttpResponse, response: Response, body: 
 export type TransportOptions = Omit<uWebSockets.WebSocketBehavior<any>, "upgrade" | "open" | "pong" | "close" | "message"> & {
   /**
    * Maximum time (in milliseconds) allowed while reading an HTTP request body
-   * before the request is rejected with "408 Request Timeout". (default: 500)
+   * before the request is rejected with "408 Request Timeout". Accepts finite
+   * numbers from 0 to 2,147,483,647. Omit or set to 0 to use the 500 ms default.
+   * Router endpoints truncate positive fractional values to whole milliseconds,
+   * with a minimum of 1 ms.
    */
   readBodyMaxTime?: number,
+
+  /**
+   * Maximum size (in bytes) allowed while reading an HTTP request body on
+   * router endpoints before the request is rejected with "413 Payload Too Large".
+   * Accepts non-negative safe integers and defaults to 1 MiB. Set to 0 to
+   * allow only empty bodies.
+   */
+  readBodyMaxSize?: number,
 
   /**
    * Intercepts an incoming WebSocket upgrade request, before the handshake.
@@ -59,18 +151,27 @@ export class uWebSocketsTransport extends Transport {
   private _originalRawSend: typeof uWebSocketClient.prototype.raw | null = null;
   private _expressApp?: express.Application;
   private _readBodyMaxTime?: number;
+  private _readBodyMaxSize?: number;
   private _beforeUpgrade?: BeforeUpgradeHandler;
 
   constructor(options: TransportOptions = {}, appOptions: uWebSockets.AppOptions = {}) {
     super();
 
+    // not uWS.WebSocketBehavior options — must not be spread into app.ws()
+    const { readBodyMaxTime, readBodyMaxSize, beforeUpgrade, ...wsOptions } = options;
+    if (readBodyMaxTime !== undefined && (!Number.isFinite(readBodyMaxTime) || readBodyMaxTime < 0 || readBodyMaxTime > MAX_TIMEOUT_MS)) {
+      throw new RangeError(`readBodyMaxTime must be a finite number between 0 and ${MAX_TIMEOUT_MS}`);
+    }
+    if (readBodyMaxSize !== undefined && (!Number.isSafeInteger(readBodyMaxSize) || readBodyMaxSize < 0)) {
+      throw new RangeError('readBodyMaxSize must be a non-negative safe integer');
+    }
+
     this.app = (appOptions.cert_file_name && appOptions.key_file_name)
       ? uWebSockets.SSLApp(appOptions)
       : uWebSockets.App(appOptions);
 
-    // not uWS.WebSocketBehavior options — must not be spread into app.ws()
-    const { readBodyMaxTime, beforeUpgrade, ...wsOptions } = options;
     this._readBodyMaxTime = readBodyMaxTime;
+    this._readBodyMaxSize = readBodyMaxSize;
     this._beforeUpgrade = beforeUpgrade;
 
     if (wsOptions.maxBackpressure === undefined) {
@@ -206,6 +307,8 @@ export class uWebSocketsTransport extends Transport {
   }
 
   public bindRouter(router: Router) {
+    const readBodyMaxTime = Math.max(1, Math.trunc(this._readBodyMaxTime || DEFAULT_READ_BODY_MAX_TIME));
+
     const getCorsHeaders = (requestHeaders: Headers) => {
       return Object.assign(
         {},
@@ -257,6 +360,8 @@ export class uWebSocketsTransport extends Transport {
       const method = req.getMethod().toUpperCase();
       const url = req.getUrl();
       const query = req.getQuery();
+      const contentLength = req.getHeader('content-length');
+      const hasTransferEncoding = req.getHeader('transfer-encoding') !== '';
       const remoteAddress = res.getRemoteAddressAsText();
 
       // check if the route is defined in the router
@@ -270,36 +375,61 @@ export class uWebSocketsTransport extends Transport {
           signal: abortController.signal,
         };
 
+        const sendStatus = (status: number, closeConnection = false) => {
+          if (res.aborted) { return; }
+          res.cork(() => {
+            res.writeStatus(`${status} ${STATUS_CODES[status] || ''}`);
+            writeCorsHeaders(res, headers);
+            res.end('', closeConnection);
+          });
+        };
+
         // read request body
         if (method !== "GET" && method !== "HEAD") {
-          let body: Buffer = undefined;
+          const bodyResult = await readRequestBody(
+            res,
+            contentLength,
+            hasTransferEncoding,
+            abortController.signal,
+            readBodyMaxTime,
+            this._readBodyMaxSize ?? DEFAULT_READ_BODY_MAX_SIZE,
+          );
 
-          // uWebSockets.js `HttpRequest` does not provide 'getData', must aggregate POST body via HttpResponse
-          await new Promise<void>((resolve) => {
-            res.onData((ab, isLast) => {
-              const chunk = Buffer.from(ab);
-              if (body === undefined) {
-                body = Buffer.from(chunk);
-              } else {
-                body = Buffer.concat([body, chunk]);
-              }
-              if (isLast) {
-                resolve();
-              }
-            });
-          });
+          if (bodyResult.ok === false) {
+            if (bodyResult.status !== 'aborted') {
+              sendStatus(bodyResult.status, true);
+            }
+            return;
+          }
 
-          requestInit.body = body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength) as ArrayBuffer;
+          if (res.aborted) { return; }
+          requestInit.body = bodyResult.body;
         }
 
-        const fullUrl = `http://${headers.get('host') || 'localhost'}${url}${(query ? `?${query}` : '')}`;
-        const response = await router.handler(new Request(fullUrl, requestInit));
+        let request: Request;
+        try {
+          const fullUrl = `http://${headers.get('host') || 'localhost'}${url}${(query ? `?${query}` : '')}`;
+          request = new Request(fullUrl, requestInit);
+        } catch {
+          sendStatus(400, true);
+          return;
+        }
 
-        // skip if aborted
+        let response: Response;
+        let responseBody: ArrayBuffer;
+        try {
+          response = await router.handler(request);
+          if (res.aborted) { return; }
+          // read response body before cork (cork callback must be synchronous)
+          responseBody = await response.arrayBuffer();
+        } catch (error: any) {
+          debugAndPrintError(error);
+          sendStatus(500);
+          return;
+        }
+
+        // skip if aborted while reading response body
         if (res.aborted) { return; }
-
-        // read response body before cork (cork callback must be synchronous)
-        const responseBody = await response.arrayBuffer();
 
         // writeStatus() must be called before writeHeader() in uWebSockets.js
         res.cork(() => {
