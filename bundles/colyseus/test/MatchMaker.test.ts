@@ -1,5 +1,5 @@
 import assert, { match } from "assert";
-import { Deferred, generateId, matchMaker, Room, setDevMode, subscribeIPC, type MatchMakerDriver, type IRoomCache, initializeRoomCache } from "@colyseus/core";
+import { Deferred, generateId, matchMaker, Room, ServerError, setDevMode, subscribeIPC, type MatchMakerDriver, type IRoomCache, initializeRoomCache } from "@colyseus/core";
 import { SeatReservationError } from "@colyseus/core/errors/SeatReservationError";
 import { REMOTE_ROOM_SHORT_TIMEOUT } from "@colyseus/core/utils/Utils";
 import { DummyRoom, Room2Clients, createDummyClient, timeout, ReconnectRoom, Room3Clients, DRIVERS, ReconnectTokenRoom } from "./utils/index.ts";
@@ -769,6 +769,26 @@ describe("MatchMaker", () => {
 
           const roomIds = (await matchMaker.query({ name: "one" })).map((cache) => cache.roomId);
           assert.deepStrictEqual(roomIds, [room.roomId], "one createRoom() call must create one room");
+        });
+
+        it("should preserve ServerError code when remote onCreate() throws", async () => {
+          matchMaker.defineRoomType("remote_failing_create", class extends Room {
+            async onCreate() {
+              throw new ServerError(4212, "invalid map");
+            }
+          });
+
+          await selectStalledProcess("remote-err");
+          recovered.resolve();
+
+          try {
+            await matchMaker.controller.invokeMethod("create", "remote_failing_create", {});
+            assert.fail("should have thrown ServerError");
+          } catch (e: any) {
+            assert.ok(e instanceof ServerError);
+            assert.strictEqual(e.code, 4212);
+            assert.strictEqual(e.message, "invalid map");
+          }
         });
 
         it("should leave the roomId to the remote process when the driver can't reject duplicates", async () => {
