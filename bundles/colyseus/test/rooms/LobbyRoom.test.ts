@@ -145,6 +145,44 @@ describe("LobbyRoom", () => {
           await Promise.all([filtered.leave(), unfiltered.leave()]);
         });
 
+        it("a locked filter should follow rooms being locked and unlocked", async () => {
+          const { roomId } = await matchMaker.createRoom("dummy_1", {});
+          const room = matchMaker.getLocalRoomById(roomId);
+
+          const updates: string[] = [];
+          const lobby = await createSDKClient().joinOrCreate("lobby", { filter: { name: "dummy_1", locked: false } });
+          lobby.onMessage("+", ([id]) => updates.push(`+${id}`));
+          lobby.onMessage("-", (id) => updates.push(`-${id}`));
+          assert.deepStrictEqual((await nextRooms(lobby)).map((r) => r.roomId), [roomId]);
+
+          await room.lock();
+          await waitUntil(() => updates.length === 1);
+          assert.deepStrictEqual(updates, [`-${roomId}`]);
+
+          await room.unlock();
+          await waitUntil(() => updates.length === 2);
+          assert.deepStrictEqual(updates, [`-${roomId}`, `+${roomId}`]);
+
+          await lobby.leave();
+        });
+
+        it("a locked filter should remove rooms once they are full", async () => {
+          const { roomId } = await matchMaker.createRoom("dummy_1", {});
+          matchMaker.getLocalRoomById(roomId).maxClients = 1;
+
+          const removed: string[] = [];
+          const lobby = await createSDKClient().joinOrCreate("lobby", { filter: { name: "dummy_1", locked: false } });
+          lobby.onMessage("+", () => {});
+          lobby.onMessage("-", (id) => removed.push(id));
+          assert.strictEqual((await nextRooms(lobby)).length, 1);
+
+          const player = await createSDKClient().joinById(roomId);
+          await waitUntil(() => removed.length > 0);
+          assert.deepStrictEqual(removed, [roomId]);
+
+          await Promise.all([lobby.leave(), player.leave()]);
+        });
+
         it("a client that fails to receive an update should not skip the others", async () => {
           matchMaker.defineRoomType("faulty_lobby", class extends LobbyRoom {
             protected filterItemForClient(room: any, filter?: any) {
