@@ -141,6 +141,9 @@ export class Room<
      */
     private leaving = false;
 
+    /** A leave(false) closed the first socket before JOIN_ROOM. */
+    private abortingJoin = false;
+
     /** The code `onLeave` fired with, once the room has left. */
     private leaveCode?: number = undefined;
 
@@ -180,8 +183,9 @@ export class Room<
                 try {
                     this.onError.invoke(e.code, e.reason);
                 } finally {
-                    // leave() ran before the join, which failed: settle it
+                    // No joined room to reconnect to. Settle either kind of pending leave.
                     if (this.leaving) { this.finish(CloseCode.CONSENTED); }
+                    else if (this.abortingJoin) { this.finish(e.code, e.reason); }
                 }
                 return;
             }
@@ -257,6 +261,7 @@ export class Room<
                 this.finish(CloseCode.CONSENTED);
 
             } else if (!consented) {
+                this.abortingJoin = this.joinedAtTime === 0;
                 this.connection.close();
 
             } else {
