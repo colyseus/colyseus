@@ -1052,6 +1052,35 @@ describe("Room Reconnection", () => {
         assert.strictEqual(await settle(leaving), 4321);
       });
 
+      it("leave(false) settles when the socket closes before JOIN_ROOM", async () => {
+        const ready = new Deferred();
+        matchMaker.defineRoomType('drop_before_join', class _ extends Room {
+          async onJoin() { await ready; }
+        });
+
+        const sdk = new ColyseusSDK(TEST_ENDPOINT);
+        const createRoom = sdk['createRoom'].bind(sdk);
+        let conn!: SDKRoom;
+        sdk['createRoom'] = ((name: string) => conn = createRoom(name)) as typeof createRoom;
+
+        const joining = sdk.joinOrCreate('drop_before_join');
+        try {
+          await waitUntil(() => conn?.connection?.isOpen);
+          let closeCode: number | undefined;
+          conn.onError(code => closeCode = code);
+          const codes: number[] = [];
+          conn.onLeave(code => codes.push(code));
+          const leaving = conn.leave(false);
+          await assert.rejects(joining);
+          const code = await settle(leaving);
+          assert.strictEqual(code, closeCode);
+          assert.deepStrictEqual(codes, [code]);
+          assert.strictEqual(await settle(conn.leave()), code);
+        } finally {
+          ready.resolve();
+        }
+      });
+
       it("should leave as soon as the join completes", async () => {
         const serverLeave = new Deferred<number>();
         matchMaker.defineRoomType('leave_before_join', class _ extends Room {
