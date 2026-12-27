@@ -1,7 +1,7 @@
 import type express from "express";
 import type { IncomingMessage, ServerResponse } from "http";
 import { type Endpoint, type Router, type RouterConfig, createRouter as createBetterCallRouter, createEndpoint } from "@colyseus/better-call";
-import { toNodeHandler, getRequest, setResponse } from "@colyseus/better-call/node";
+import { toNodeHandler } from "@colyseus/better-call/node";
 import { Transport } from "../Transport.ts";
 import { controller } from "../matchmaker/controller.ts";
 import pkg from "../../package.json" with { type: "json" };
@@ -73,14 +73,13 @@ export function bindRouterToTransport(transport: Transport, router: Router, useE
   if (expressApp) {
     server.removeListener('request', expressApp);
 
+    const routerHandler = toNodeHandler(router.handler);
+
     next = async (req: IncomingMessage, res: ServerResponse) => {
       // check if the route is defined in the router
       // if so, use the router handler, otherwise fallback to express
       if (router.findRoute(req.method, req.url.split('?')[0]) !== undefined) {
-        const protocol = req.headers["x-forwarded-proto"] || ((req.socket as any).encrypted ? "https" : "http");
-        const base = `${protocol}://${req.headers[":authority"] || req.headers.host}`;
-        const response = await router.handler(getRequest({ base, request: req }));
-        return setResponse(res, response);
+        return routerHandler(req, res);
 
       } else {
         return expressApp['handle'](req, res);

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.57
+
+- Hardened how HTTP requests are handled (`@colyseus/better-call` 1.3.5). Thanks Joaquim Dalton-Pereira!
+- Requests with a malformed JSON body now get a 400 instead of a 500, an `APIError`'s `cause` is no longer sent to the client, and a router's `basePath` only matches at the start of the path. New installs already behave this way.
+
 ## 0.17.56
 
 - Hardened `LobbyRoom` filtering. Thanks @Omair-Asdaq! [#994](https://github.com/colyseus/colyseus/pull/994)
