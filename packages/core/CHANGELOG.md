@@ -4,6 +4,7 @@
 
 - Hardened how HTTP requests are handled (`@colyseus/better-call` 1.3.5). Thanks Joaquim Dalton-Pereira!
 - Hardened how timed reliable input is decoded.
+- Rooms that vanished from the lobby because their process missed a health check now reappear once it recovers, instead of on their next update. Thanks @sylvainpolletvillard and @brobinett! [#968](https://github.com/colyseus/colyseus/issues/968)
 
 ## 0.18.30
 

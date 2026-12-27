@@ -1,8 +1,8 @@
 import assert, { match } from "assert";
-import { Deferred, generateId, matchMaker, Room, setDevMode, subscribeIPC, type MatchMakerDriver, type IRoomCache, initializeRoomCache } from "@colyseus/core";
+import { Deferred, generateId, matchMaker, Room, setDevMode, subscribeIPC, subscribeLobby, type MatchMakerDriver, type IRoomCache, initializeRoomCache } from "@colyseus/core";
 import { SeatReservationError } from "@colyseus/core/errors/SeatReservationError";
 import { REMOTE_ROOM_SHORT_TIMEOUT } from "@colyseus/core/utils/Utils";
-import { DummyRoom, Room2Clients, createDummyClient, timeout, ReconnectRoom, Room3Clients, DRIVERS, ReconnectTokenRoom } from "./utils/index.ts";
+import { DummyRoom, Room2Clients, createDummyClient, timeout, waitUntil, ReconnectRoom, Room3Clients, DRIVERS, ReconnectTokenRoom } from "./utils/index.ts";
 
 const DEFAULT_SEAT_RESERVATION_TIME = Number(process.env.COLYSEUS_SEAT_RESERVATION_TIME);
 
@@ -1078,7 +1078,7 @@ describe("MatchMaker", () => {
 
           // an empty room is disposed after the suite's 0.3s seat reservation time
           function createLastingRoom() {
-            matchMaker.defineRoomType("lasting", class extends Room { autoDispose = false; });
+            matchMaker.defineRoomType("lasting", class extends Room { autoDispose = false; }).enableRealtimeListing();
             return matchMaker.createRoom("lasting", {});
           }
 
@@ -1116,6 +1116,30 @@ describe("MatchMaker", () => {
 
             assert.strictEqual(0, numFindByIds);
           });
+
+          for (const alreadyListed of [false, true]) {
+            it(`should announce its rooms to lobbies (listing already re-created: ${alreadyListed})`, async () => {
+              const { roomId } = await createLastingRoom();
+              await driver.cleanup!(matchMaker.processId);
+
+              if (alreadyListed) {
+                // as a queued seat reservation does: RedisDriver's update() writes the whole listing
+                await driver.persist(matchMaker.getLocalRoomById(roomId)["_listing"], true);
+              }
+
+              const announced = new Set<string>();
+              const unsubscribe = await subscribeLobby((id, listing) => listing && announced.add(id));
+
+              try {
+                await matchMaker.presence.setex(sweptKey(), "1", 60);
+                await waitUntil(() => announced.has(roomId));
+                assert.ok(announced.has(roomId));
+
+              } finally {
+                unsubscribe();
+              }
+            });
+          }
 
           it("should be joinable again after missing a health-check", async () => {
             const room = await createLastingRoom();
