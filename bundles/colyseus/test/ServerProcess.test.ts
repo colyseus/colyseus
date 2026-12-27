@@ -4,6 +4,7 @@
  * doesn't stop the server, so it can't tell whether one would.
  */
 import assert from "assert";
+import http from "http";
 import { spawn, type ChildProcess } from "child_process";
 import { Client as SDKClient, type Room as SDKRoom } from "@colyseus/sdk";
 import { timeout } from "./utils/index.ts";
@@ -52,6 +53,17 @@ describe("Server process", () => {
     const room = await client.create("faulty");
     await Promise.all([room, ...rooms].map((r) => r.leave()));
   }
+
+  it("a request with an invalid Host should not stop it", async () => {
+    const status = await new Promise((resolve, reject) => {
+      http.get({ port: TEST_PORT, path: "/__healthcheck", headers: { host: "localhost:99999" } }, (res) => {
+        res.resume();
+        resolve(res.statusCode);
+      }).on("error", reject);
+    });
+    assert.strictEqual(status, 400);
+    await assertStillServing();
+  });
 
   it("a throwing onMessage handler should not stop it", async () => {
     const room = await client.create("faulty");

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.7
+
+- Hardened how HTTP requests are handled. Thanks Joaquim Dalton-Pereira!
+
 ## 0.18.6
 
 - Hardened handling of aborted Express requests. Thanks @OWENLEEzy! [#1005](https://github.com/colyseus/colyseus/issues/1005)

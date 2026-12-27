@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { type Endpoint, type Router, type RouterConfig, createRouter as createBetterCallRouter, createEndpoint, createMiddleware, APIError } from "@colyseus/better-call";
-import { toNodeHandler, getRequest, setResponse } from "@colyseus/better-call/node";
+import { toNodeHandler } from "@colyseus/better-call/node";
 import { Transport } from "../Transport.ts";
 import { controller } from "../matchmaker/controller.ts";
 import pkg from "../../package.json" with { type: "json" };
@@ -76,14 +76,13 @@ export function bindRouterToTransport(transport: Transport, router: Router, useE
   if (expressApp) {
     server.removeListener('request', expressApp);
 
+    const routerHandler = toNodeHandler(router.handler);
+
     next = async (req: IncomingMessage, res: ServerResponse) => {
       // check if the route is defined in the router
       // if so, use the router handler, otherwise fallback to express
       if (router.findRoute(req.method, req.url.split('?')[0]) !== undefined) {
-        const protocol = req.headers["x-forwarded-proto"] || ((req.socket as any).encrypted ? "https" : "http");
-        const base = `${protocol}://${req.headers[":authority"] || req.headers.host}`;
-        const response = await router.handler(getRequest({ base, request: req }));
-        return setResponse(res, response);
+        return routerHandler(req, res);
 
       } else {
         return expressApp['handle'](req, res);
@@ -237,7 +236,8 @@ export type ExpressMiddleware = (
   next: (err?: any) => void,
 ) => void;
 
-export type NodeHandler = (req: IncomingMessage, res: ServerResponse) => Promise<void>;
+/** Errors go to `next` when it's given, otherwise they're answered with a 500. */
+export type NodeHandler = (req: IncomingMessage, res: ServerResponse, next?: (err?: unknown) => void) => Promise<void>;
 
 export interface DualModeHelpers {
   specificRouter: Router;
@@ -318,7 +318,7 @@ function panelMiddleware(prefix: string, staticDir?: string) {
           baseUrl: { value: '', enumerable: true, configurable: true },
           originalUrl: { value: dispatchPath + query, enumerable: true, configurable: true },
         });
-        handler(wrapped as any, res).catch(next);
+        handler(wrapped as any, res, next);
       };
 
       const route = specificRouter.findRoute(r.method ?? 'GET', dispatchPath);

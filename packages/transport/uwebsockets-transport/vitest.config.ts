@@ -9,6 +9,8 @@ export default defineConfig({
   test: {
     include: ["test/**/*.test.ts"],
     environment: "node",
-    pool: "threads", // @pm2/io's process.send() collides with the forks pool's IPC
+    // @pm2/io's process.send() collides with the forks pool's IPC. Keep a single test
+    // file: uWebSockets.js can segfault when its worker exits, skipping any file left to run.
+    pool: "threads",
   },
 });

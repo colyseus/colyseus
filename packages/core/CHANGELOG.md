@@ -2,6 +2,7 @@
 
 ## 0.18.31
 
+- Hardened how HTTP requests are handled (`@colyseus/better-call` 1.3.5). Thanks Joaquim Dalton-Pereira!
 - Hardened how timed reliable input is decoded.
 
 ## 0.18.30

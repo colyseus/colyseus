@@ -29,6 +29,13 @@ function writeResponse(res: uWebSockets.HttpResponse, response: Response, body: 
   });
 }
 
+function writeEmptyResponse(res: uWebSockets.HttpResponse, status: number) {
+  res.cork(() => {
+    res.writeStatus(`${status} ${STATUS_CODES[status]}`);
+    res.end();
+  });
+}
+
 export type TransportOptions = Omit<uWebSockets.WebSocketBehavior<any>, "upgrade" | "open" | "pong" | "close" | "message"> & {
   /**
    * Maximum time (in milliseconds) allowed while reading an HTTP request body
@@ -241,7 +248,7 @@ export class uWebSocketsTransport extends Transport {
       });
     });
 
-    this.app.any('/*', async (res, req) => {
+    const onRequest = async (res: uWebSockets.HttpResponse, req: uWebSockets.HttpRequest) => {
       const abortController = new AbortController();
 
       res.onAborted(() => {
@@ -262,9 +269,10 @@ export class uWebSocketsTransport extends Transport {
       // check if the route is defined in the router
       // if so, use the router handler, otherwise fallback to express
       if (router.findRoute(method, url) !== undefined) {
+        const referrer = headers.get('referer');
         const requestInit: RequestInit = {
           method,
-          referrer: headers.get('referer') || undefined,
+          referrer: URL.canParse(referrer) ? referrer : undefined, // Request throws on an invalid one
           keepalive: headers.get('keep-alive') === 'true',
           headers,
           signal: abortController.signal,
@@ -293,7 +301,16 @@ export class uWebSocketsTransport extends Transport {
         }
 
         const fullUrl = `http://${headers.get('host') || 'localhost'}${url}${(query ? `?${query}` : '')}`;
-        const response = await router.handler(new Request(fullUrl, requestInit));
+        let request: Request;
+        try {
+          request = new Request(fullUrl, requestInit);
+        } catch (e: any) {
+          // e.g. an out-of-range port in `Host`
+          if (!res.aborted) { writeEmptyResponse(res, 400); }
+          return;
+        }
+
+        const response = await router.handler(request);
 
         // skip if aborted
         if (res.aborted) { return; }
@@ -362,6 +379,15 @@ export class uWebSocketsTransport extends Transport {
 
         this._expressApp['handle'](ereq, eres);
       }
+    };
+
+    this.app.any('/*', (res, req) => {
+      // nothing above this can catch: a rejection would shut the process down
+      onRequest(res, req).catch((e) => {
+        debugAndPrintError(e);
+        if (res.aborted) { return; }
+        try { writeEmptyResponse(res, 500); } catch { } // uWS throws if it was already answered
+      });
     });
   }
 
