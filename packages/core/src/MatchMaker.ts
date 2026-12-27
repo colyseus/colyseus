@@ -6,6 +6,7 @@ import { type Type, Deferred, generateId, merge, retry, MAX_CONCURRENT_CREATE_RO
 import { isDevMode, cacheRoomHistory, getPreviousProcessId, getRoomRestoreListKey, reloadFromCache } from './utils/DevMode.ts';
 
 import { RegisteredHandler } from './matchmaker/RegisteredHandler.ts';
+import { updateLobby } from './matchmaker/Lobby.ts';
 import { type OnCreateOptions, Room, RoomInternalState } from './Room.ts';
 
 import { LocalPresence } from './presence/LocalPresence.ts';
@@ -1098,7 +1099,8 @@ function startSweptCheck() {
 
 /**
  * A peer that failed to reach this process removed our room listings, and
- * left a receipt. If we are reading it, we were only stalled: re-create them.
+ * left a receipt. If we are reading it, we were only stalled: re-create them,
+ * and tell the lobbies, which may have dropped our rooms meanwhile.
  */
 async function restoreIfSwept() {
   if (!await presence.exists(getProcessSweptKey())) { return; }
@@ -1106,6 +1108,11 @@ async function restoreIfSwept() {
   // consume before restoring: a removal landing mid-restore leaves a new receipt
   await presence.del(getProcessSweptKey());
   await restoreMissingRoomCaches();
+
+  // not only the restored ones: a seat reservation re-creates a listing without telling lobbies
+  for (const room of Object.values(rooms)) {
+    if (handlers[room.roomName]?.realtimeListingEnabled) { updateLobby(room); }
+  }
 }
 
 /**
