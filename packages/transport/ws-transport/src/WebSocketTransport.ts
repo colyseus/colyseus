@@ -39,8 +39,8 @@ type RawWebSocketClient = WebSocket & { pingCount: number };
 type UpgradeInfo = { url: URL, context: AuthContext };
 
 function parseUrl(req: http.IncomingMessage) {
-  // the two-argument form costs an extra parse of the base
-  return new URL(`ws://server${req.url ?? '/'}`);
+  // the slash keeps `req.url` out of the host; a base argument would cost an extra parse
+  return new URL(`ws://server/${req.url}`);
 }
 
 function buildAuthContext(req: http.IncomingMessage, url: URL): AuthContext {

@@ -5,6 +5,7 @@
  */
 import assert from "assert";
 import http from "http";
+import { once } from "events";
 import { spawn, type ChildProcess } from "child_process";
 import { Client as SDKClient, type Room as SDKRoom } from "@colyseus/sdk";
 import { timeout } from "./utils/index.ts";
@@ -62,6 +63,21 @@ describe("Server process", () => {
       }).on("error", reject);
     });
     assert.strictEqual(status, 400);
+    await assertStillServing();
+  });
+
+  it("an upgrade request with an invalid target should not stop it", async () => {
+    const [, socket] = await once(http.get({
+      port: TEST_PORT,
+      path: "*:99999/",
+      headers: {
+        "Connection": "Upgrade",
+        "Upgrade": "websocket",
+        "Sec-WebSocket-Version": "13",
+        "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
+      },
+    }), "upgrade");
+    socket.destroy();
     await assertStillServing();
   });
 
