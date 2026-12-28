@@ -2,7 +2,7 @@
 
 ## 0.17.24
 
-- Hardened how HTTP requests are handled. Thanks Joaquim Dalton-Pereira!
+- Hardened how HTTP requests are handled. Thanks @Zesuperaker!
 
 ## 0.17.23
 
