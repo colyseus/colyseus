@@ -1,7 +1,8 @@
 /**
  * Framework-internal entry — symbols used by the bundled `colyseus`
- * plugins (track-user-sessions, unique-session) and the admin
- * backend, but NOT part of `@colyseus/core`'s public surface.
+ * plugins (track-user-sessions, unique-session), the admin backend
+ * and the packages core loads on demand, but NOT part of
+ * `@colyseus/core`'s public surface.
  *
  * Third parties should reach for `TrackUserSessionsPlugin` and its
  * `listUserSessions` static instead — the raw helpers below are
@@ -33,6 +34,8 @@ export {
   type UserSessionInfo,
   type ListUserSessionsOptions,
 } from './utils/UserSessionIndex.ts';
+
+export { provideModule } from './utils/Utils.ts';
 
 /**
  * `listUserSessions` wired to the live `matchMaker` — what

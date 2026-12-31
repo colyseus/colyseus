@@ -2,6 +2,7 @@ import { nanoid } from 'nanoid';
 import { type RoomException, type RoomMethodName } from '../errors/RoomExceptions.ts';
 
 import { debugAndPrintError, debugMatchMaking } from '../Debug.ts';
+import { logger } from '../Logger.ts';
 
 export type Type<T> = new (...args: any[]) => T;
 export type MethodName<T> = string & {
@@ -198,14 +199,45 @@ export function wrapTryCatch(
   };
 }
 
+const LOADED_FROM = Symbol.for('@colyseus/core');
+
+/** A module runs once per copy, so a second call means a second copy, even from the same file. */
+export function warnIfLoadedTwice(url: string) {
+  const first: string | undefined = (globalThis as any)[LOADED_FROM];
+  if (first === undefined) {
+    (globalThis as any)[LOADED_FROM] = url;
+  } else {
+    logger.warn(`⚠️  @colyseus/core is loaded twice. Each copy has its own rooms, so joining can fail with "seat reservation expired". Loaded from:\n    ${first}\n    ${url}\nIf these are in different folders, reinstall your dependencies. If not, it's probably loaded with both require() and import.`);
+  }
+}
+
+const provided = new Map<string, unknown>();
+
+/**
+ * Hand a module to {@link dynamicImport}, which otherwise looks for the package
+ * from where core is installed.
+ *
+ * `@colyseus/ws-transport` and `@colyseus/auth` call this when imported. Core
+ * must not list them as peers instead: they have core as their own peer, and
+ * pnpm 10 can install two copies of core around such a cycle.
+ */
+export function provideModule(moduleName: string, module: unknown) {
+  provided.set(moduleName, module);
+}
+
 /**
  * Dynamically import a module using either require() or import()
- * based on the current module system (CJS vs ESM).
+ * based on the current module system (CJS vs ESM), unless it was handed over
+ * with {@link provideModule}.
  *
  * This avoids double-loading packages when running in mixed ESM/CJS environments.
  * Errors are silently caught - await the promise and handle errors at usage site.
  */
 export function dynamicImport<T = any>(moduleName: string): Promise<T> {
+  if (provided.has(moduleName)) {
+    return Promise.resolve(provided.get(moduleName) as T);
+  }
+
   // __dirname exists in CJS but not in ESM
   if (
     typeof __dirname !== 'undefined' &&

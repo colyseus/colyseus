@@ -1,4 +1,7 @@
 import { ClockTimer as Clock, Delayed } from '@colyseus/timer';
+import { warnIfLoadedTwice } from './utils/Utils.ts';
+
+warnIfLoadedTwice(import.meta.url);
 
 // Shared types - re-export from @colyseus/shared-types for convenience
 export {

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.18.32
+
+- pnpm 10: joining no longer fails with `seat reservation expired` after you add a package to another workspace project, such as your client. The server could end up on two copies of `@colyseus/core`.
+- Bun: joining no longer fails with `seat reservation expired` in CommonJS apps that use the `colyseus` package.
+- Loading two copies of `@colyseus/core` in one process now prints a warning with the path of each.
+- `@colyseus/ws-transport` and `@colyseus/auth` are no longer peer dependencies. If you use this package without `colyseus` and with pnpm's `hoist: false`, import `@colyseus/ws-transport` to keep it as the default transport, and `@colyseus/auth` if you use the `auth` option.
+
 ## 0.18.31
 
 - Hardened how HTTP requests are handled (`@colyseus/better-call` 1.3.5). Thanks @Zesuperaker!

@@ -399,9 +399,6 @@ importers:
 
   packages/core:
     dependencies:
-      '@colyseus/auth':
-        specifier: workspace:0.18.x
-        version: link:../auth
       '@colyseus/better-call':
         specifier: workspace:^
         version: link:../better-call/packages/better-call
@@ -414,9 +411,6 @@ importers:
       '@colyseus/timer':
         specifier: ^2.0.0
         version: 2.0.3
-      '@colyseus/ws-transport':
-        specifier: workspace:0.18.x
-        version: link:../transport/ws-transport
       '@pm2/io':
         specifier: ^6.1.0
         version: 6.1.0

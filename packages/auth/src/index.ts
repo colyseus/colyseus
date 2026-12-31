@@ -1,5 +1,7 @@
 import { type Request } from 'express-jwt';
 import { Room, logger } from '@colyseus/core';
+import * as internal from '@colyseus/core/internal';
+import * as thisModule from './index.ts';
 
 import { JWT, type JwtPayload, type Jwt } from './JWT.ts';
 import {
@@ -29,6 +31,9 @@ export type {
 };
 
 export { Hash, JWT, auth, };
+
+// for the `auth` option of the Server. `?.`: older versions of core look for this package themselves
+internal.provideModule?.('@colyseus/auth', thisModule);
 
 // Email/page HTML template loader — exported so @colyseus/admin (and
 // custom flows) can reuse the same resolver + consumer-override
