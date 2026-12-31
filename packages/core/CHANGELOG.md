@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.33
+
+- Bun: joining no longer fails in an app that uses both `require()` and `import`.
+
 ## 0.18.32
 
 - pnpm 10: joining no longer fails with `seat reservation expired` after you add a package to another workspace project, such as your client.

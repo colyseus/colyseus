@@ -1,6 +1,6 @@
 {
   "name": "@colyseus/core",
-  "version": "0.18.32",
+  "version": "0.18.33",
   "description": "Multiplayer Framework for Node.js.",
   "type": "module",
   "scripts": {
@@ -14,6 +14,7 @@
     ".": {
       "@source": "./src/index.ts",
       "types": "./build/index.d.ts",
+      "bun": "./build/index.mjs",
       "module-sync": "./build/index.mjs",
       "import": "./build/index.mjs",
       "require": "./build/index.cjs"
@@ -21,6 +22,7 @@
     "./*": {
       "@source": "./src/*.ts",
       "types": "./build/*.d.ts",
+      "bun": "./build/*.mjs",
       "module-sync": "./build/*.mjs",
       "import": "./build/*.mjs",
       "require": "./build/*.cjs"

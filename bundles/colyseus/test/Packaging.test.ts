@@ -36,6 +36,16 @@ describe("Packaging", () => {
     }
   });
 
+  it("require() and import should get the same core on Bun", () => {
+    // It doesn't know `module-sync`. Only core: with a `bun` entry of their own, the
+    // others would load the ESM build of an older core next to its CommonJS one.
+    for (const { pkg } of published) {
+      for (const target of Object.values<any>(pkg.exports)) {
+        if (target.require) { assert.strictEqual(target.bun, pkg.name === "@colyseus/core" ? target.import : undefined, pkg.name); }
+      }
+    }
+  });
+
   it("packages should not depend on each other in a cycle", () => {
     const manifests = glob.sync("{bundles/*,packages/*,packages/*/*,packages/better-call/packages/*}/package.json", { cwd: root, absolute: true })
       .map((file) => JSON.parse(readFileSync(file, "utf8")));
