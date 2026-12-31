@@ -32,7 +32,7 @@ export const authProvider: AuthProvider = {
       body: JSON.stringify({ email, password }),
     });
     if (res.ok) {
-      return { success: true, redirectTo: '/' };
+      return { success: true }; // no redirectTo: LoginPage reloads the page instead
     }
     const body = await res.json().catch(() => ({}));
     return {
