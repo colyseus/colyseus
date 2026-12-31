@@ -19,6 +19,13 @@ import { prereadRequestBodies } from './router/node.ts';
 import { type SDKTypes as SharedSDKTypes } from '@colyseus/shared-types';
 import { getDefaultRouter } from './router/default_routes.ts';
 
+const frameworkOnAuth = Room.onAuth; // @colyseus/auth replaces it when imported
+
+/** pnpm may hoist a package that is linked to another copy of core, which has none of our rooms. */
+function otherCoreError(packageName: string) {
+  return new Error(`${packageName} was loaded with another copy of @colyseus/core. Import "${packageName}" in your server (0.18.7 or later).`);
+}
+
 export type ServerOptions = {
   publicAddress?: string,
   presence?: Presence,
@@ -503,6 +510,8 @@ export class Server<
 
     if (wantsAuth) {
       const authMod: any = await dynamicImport('@colyseus/auth').catch(() => undefined);
+      // it'd only apply to the other copy's rooms
+      if (authMod && Room.onAuth === frameworkOnAuth) { throw otherCoreError('@colyseus/auth'); }
       const endpointsFn = authMod?.auth?.endpoints ?? authMod?.default?.auth?.endpoints;
       if (typeof endpointsFn === 'function') {
         this.router = (this.router as Router).extend(endpointsFn(auth)) as Routes;
@@ -517,11 +526,12 @@ export class Server<
     try {
       const module = await dynamicImport('@colyseus/ws-transport');
       const WebSocketTransport = module.WebSocketTransport;
+      if (!(WebSocketTransport.prototype instanceof Transport)) { throw otherCoreError('@colyseus/ws-transport'); }
       return new WebSocketTransport(options);
 
     } catch (error) {
       this._onTransportReady.reject(error);
-      throw new Error("Please provide a 'transport' layer. Default transport not set.");
+      throw new Error(`Please provide a 'transport' layer. Default transport not set: ${(error as Error).message}`);
     }
   }
 

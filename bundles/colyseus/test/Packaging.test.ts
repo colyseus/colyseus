@@ -13,9 +13,13 @@ import * as wsTransport from "@colyseus/ws-transport";
 
 const root = path.join(import.meta.dirname, "../../..");
 
+/** stderr of a script that runs in core's build folder */
+const runInCore = (script: string) => spawnSync(process.execPath, ["-e", script],
+  { cwd: path.join(root, "packages/core/build"), encoding: "utf8" }).stderr;
+
 describe("Packaging", () => {
   it("packages should not depend on each other in a cycle", () => {
-    const manifests = glob.sync("{bundles/*,packages/*,packages/*/*}/package.json", { cwd: root, absolute: true })
+    const manifests = glob.sync("{bundles/*,packages/*,packages/*/*,packages/better-call/packages/*}/package.json", { cwd: root, absolute: true })
       .map((file) => JSON.parse(readFileSync(file, "utf8")));
 
     // pnpm also takes a name that is only in `peerDependenciesMeta` for a peer
@@ -43,13 +47,30 @@ describe("Packaging", () => {
   });
 
   it("should warn when core is loaded twice, even from the same file", () => {
-    const { stderr } = spawnSync(process.execPath, ["-e", `
+    const stderr = runInCore(`
       require("./index.cjs");
       for (const file in require.cache) { delete require.cache[file]; }
       require("./index.cjs");
-    `], { cwd: path.join(root, "packages/core/build"), encoding: "utf8" });
+    `);
 
     // from the very start of the output: the first load has to stay silent
     assert.match(stderr, /^\S+ +@colyseus\/core is loaded twice.*\n.*core\/build\/index\.cjs\n.*core\/build\/index\.cjs\n/);
   });
+
+  for (const [name, dir, start] of [
+    ["@colyseus/ws-transport", "transport/ws-transport", "new Server({})"],
+    ["@colyseus/auth", "auth", "new Server({ auth: {}, transport: {} }).listen(0)"],
+  ]) {
+    it(`should not start with ${name} from another copy of core`, () => {
+      const stderr = runInCore(`
+        const other = require("../../${dir}/build/index.cjs");
+        for (const file in require.cache) { delete require.cache[file]; }
+        const { Server } = require("./index.cjs");
+        require("./internal.cjs").provideModule("${name}", other);
+        ${start};
+      `);
+
+      assert.ok(stderr.includes(`${name} was loaded with another copy of @colyseus/core`), stderr);
+    });
+  }
 });

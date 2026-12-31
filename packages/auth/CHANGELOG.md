@@ -3,6 +3,7 @@
 ## 0.18.7
 
 - With pnpm's `hoist: false`, the server no longer crashes at startup with `Cannot find package '@colyseus/better-call'`.
+- In pnpm workspaces, `@colyseus/core` 0.18.32 and later need this version for the `auth` option.
 
 ## 0.18.6
 

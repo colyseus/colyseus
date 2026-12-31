@@ -2,7 +2,7 @@
 
 ## 0.18.7
 
-- With pnpm's `hoist: false`, `@colyseus/core` 0.18.32 and later need this version to find their default transport.
+- In pnpm workspaces, `@colyseus/core` 0.18.32 and later need this version to find their default transport.
 
 ## 0.18.6
 
