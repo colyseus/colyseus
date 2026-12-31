@@ -5,6 +5,7 @@
 import assert from "assert";
 import { spawnSync } from "child_process";
 import { readFileSync } from "fs";
+import { isBuiltin } from "module";
 import path from "path";
 import glob from "fast-glob";
 import * as auth from "@colyseus/auth";
@@ -17,7 +18,24 @@ const root = path.join(import.meta.dirname, "../../..");
 const runInCore = (script: string) => spawnSync(process.execPath, ["-e", script],
   { cwd: path.join(root, "packages/core/build"), encoding: "utf8" }).stderr;
 
+/** the manifest and folder of every package we publish */
+const published = glob.sync("{bundles/*,packages/*,packages/*/*}/package.json", { cwd: root, absolute: true, ignore: ["**/better-call/**"] })
+  .map((file) => ({ dir: path.dirname(file), pkg: JSON.parse(readFileSync(file, "utf8")) }))
+  .filter(({ pkg }) => !pkg.private && pkg.exports);
+
 describe("Packaging", () => {
+  it("packages should declare every package they import", () => {
+    // pnpm's `hoist: false` and Yarn PnP can't find the ones that aren't
+    for (const { dir, pkg } of published) {
+      const declared = { ...pkg.dependencies, ...pkg.peerDependencies, ...pkg.optionalDependencies, [pkg.name]: "" };
+      for (const file of glob.sync("build/**/*.mjs", { cwd: dir, absolute: true })) {
+        for (const [, name] of readFileSync(file, "utf8").matchAll(/^(?:import|export|\}).*? from "((?:@[^/"]+\/)?[^/".][^/"]*)/gm)) {
+          assert.ok(name in declared || isBuiltin(name) || name === "bun", `${pkg.name} doesn't declare ${name}`);
+        }
+      }
+    }
+  });
+
   it("packages should not depend on each other in a cycle", () => {
     const manifests = glob.sync("{bundles/*,packages/*,packages/*/*,packages/better-call/packages/*}/package.json", { cwd: root, absolute: true })
       .map((file) => JSON.parse(readFileSync(file, "utf8")));

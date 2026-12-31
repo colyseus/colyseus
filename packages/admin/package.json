@@ -1,6 +1,6 @@
 {
   "name": "@colyseus/admin",
-  "version": "0.18.9",
+  "version": "0.18.10",
   "type": "module",
   "description": "Database-backed admin panel for Colyseus (REST + Refine UI, no express)",
   "input": "./src-backend/index.ts",
@@ -59,7 +59,8 @@
     "@colyseus/database": "0.18.x"
   },
   "dependencies": {
-    "@colyseus/better-call": "workspace:^"
+    "@colyseus/better-call": "workspace:^",
+    "drizzle-orm": "1.0.0-rc.2"
   },
   "devDependencies": {
     "@colyseus/auth": "workspace:^0.18.5",
@@ -86,7 +87,6 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
-    "drizzle-orm": "1.0.0-rc.2",
     "esbuild": "^0.27.2",
     "fast-glob": "^3.2.12",
     "json-edit-react": "^1.17.0",

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.10
+
+- The panel no longer fails to start when installed with pnpm's `hoist: false`.
+
 ## 0.18.9
 
 - Signing in no longer briefly shows the dashboard with an incomplete sidebar before the page reloads.
