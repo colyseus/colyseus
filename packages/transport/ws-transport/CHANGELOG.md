@@ -3,6 +3,7 @@
 ## 0.18.7
 
 - In pnpm workspaces, `@colyseus/core` 0.18.32 and later need this version to find their default transport.
+- In production, WebSocket errors caused by a client, such as a message over `maxPayload`, are now only logged with `DEBUG=colyseus:errors`. Thanks @Zesuperaker!
 
 ## 0.18.6
 

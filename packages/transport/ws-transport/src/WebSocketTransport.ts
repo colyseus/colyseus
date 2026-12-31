@@ -6,7 +6,7 @@ import WebSocket, { type ServerOptions, WebSocketServer } from 'ws';
 // TODO: on 1.0, make getExpressApp() async on every transport and load express lazily (see uWebSocketsTransport)
 import express from 'express';
 
-import { matchMaker, Protocol, Transport, type AuthContext, type BeforeUpgradeHandler, createAuthContext, debugAndPrintError, debugConnection, CloseCode, connectClientToRoom, runBeforeUpgrade, isDevMode } from '@colyseus/core';
+import { matchMaker, Protocol, Transport, type AuthContext, type BeforeUpgradeHandler, createAuthContext, debugAndPrintError, debugConnection, CloseCode, ServerError, connectClientToRoom, runBeforeUpgrade, isDevMode } from '@colyseus/core';
 import { WebSocketClient } from './WebSocketClient.ts';
 
 function noop() {}
@@ -276,8 +276,8 @@ export class WebSocketTransport extends Transport {
   }
 
   protected async onConnection(rawClient: RawWebSocketClient, req: http.IncomingMessage, upgrade?: UpgradeInfo) {
-    // prevent server crashes if a single client had unexpected error
-    rawClient.on('error', (err) => debugAndPrintError(err.message + '\n' + err.stack));
+    // unhandled, it would crash the server; ServerError: the client's doing, so not logged in production
+    rawClient.on('error', (err) => debugAndPrintError(new ServerError(CloseCode.WITH_ERROR, err.message)));
     rawClient.on('pong', heartbeat);
     rawClient.pingCount = 0;
 

@@ -12,7 +12,7 @@ import type {
 } from './types.ts';
 import type { Client, ClientPrivate } from '../Transport.ts';
 import type { Room } from '../Room.ts';
-import { debugAndPrintError } from '../Debug.ts';
+import { debugAndPrintError, debugError } from '../Debug.ts';
 
 /**
  * Module-level cache of `Reflection.encode` output keyed by input
@@ -274,7 +274,7 @@ export class RoomInput {
       const delta = decode.number(buffer, it);
       const stamp = client._reckonBaseline! + delta;
       if (!Number.isFinite(stamp)) { // the running baseline never recovers from NaN/Infinity
-        debugAndPrintError(new Error(`@colyseus/core: reliable input stamp is invalid (${delta})`));
+        this.#reportMalformed(client, new Error(`@colyseus/core: reliable input stamp is invalid (${delta})`));
         return;
       }
       client._reckonBaseline = stamp;
@@ -291,7 +291,7 @@ export class RoomInput {
     try {
       client._inputDecoder.decode(buffer.subarray(it.offset, buffer.byteLength));
     } catch (e: any) {
-      debugAndPrintError(e);
+      this.#reportMalformed(client, e);
       return;
     }
     client._lastInputReceivedAt = performance.now();
@@ -334,7 +334,7 @@ export class RoomInput {
           renderDeltas = readSeriesDeltas(buffer, it, k, decode.uint16(buffer, it));
         }
       } catch (e: any) {
-        debugAndPrintError(e);
+        this.#reportMalformed(client, e);
         return;
       }
     }
@@ -361,15 +361,25 @@ export class RoomInput {
         this.capture(client, renderTime, reckonTime, seq);
       });
       if (stamps !== undefined && count !== stamps.length) {
-        debugAndPrintError(new Error(
+        this.#reportMalformed(client, new Error(
           `@colyseus/core: unreliable input stamp block declared ${stamps.length} slots, decoded ${count}`
         ));
       }
     } catch (e: any) {
-      debugAndPrintError(e);
+      this.#reportMalformed(client, e);
       return;
     }
     client._lastInputReceivedAt = performance.now();
+  }
+
+  /** Print the first one of each client only: inputs arrive many times per second. */
+  #reportMalformed(client: ClientPrivate, error: Error): void {
+    if (client._hasMalformedInput) {
+      debugError(error);
+    } else {
+      client._hasMalformedInput = true;
+      debugAndPrintError(error);
+    }
   }
 
   // --- handshake + stamp mode ---

@@ -110,6 +110,12 @@ describe("Malformed matchmaking requests", () => {
       assert.strictEqual((await rawPost("PR", "text/plain")).status, 400);
     });
 
+    it("should leave a target that isn't a valid URL to the next middleware", async () => {
+      for (const target of ["//[", "http://localhost:99999/"]) {
+        assert.strictEqual(await requestStatus(target), 404, target);
+      }
+    });
+
     it("should reject a body over the size cap", async () => {
       const status = await new Promise<number>((resolve) => {
         const sock = net.connect(TEST_PORT, "127.0.0.1", () => {

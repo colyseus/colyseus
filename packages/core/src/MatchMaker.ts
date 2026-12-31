@@ -33,9 +33,9 @@ export { controller, stats, type MatchMakerDriver };
 export type ClientOptions = any;
 export type SelectProcessIdCallback = (roomName: string, clientOptions: ClientOptions) => Promise<string>;
 
-// null-prototype: keyed by client-supplied room name (colyseus/colyseus#951)
+// null-prototype: keyed by client-supplied room names and ids (colyseus/colyseus#951)
 const handlers: {[id: string]: RegisteredHandler} = Object.create(null);
-const rooms: {[roomId: string]: Room} = {};
+const rooms: {[roomId: string]: Room} = Object.create(null);
 const events = new EventEmitter();
 
 // A room isn't gone when 'dispose' fires — that only *starts* `Room.#_dispose()`,
@@ -786,10 +786,6 @@ export function disconnectAll(closeCode?: number) {
   const promises: Array<Promise<any>> = [];
 
   for (const roomId in rooms) {
-    if (!rooms.hasOwnProperty(roomId)) {
-      continue;
-    }
-
     promises.push(rooms[roomId].disconnect(closeCode));
   }
 
@@ -820,10 +816,6 @@ async function lockAndDisposeAll(): Promise<any> {
   // - lock all local rooms to prevent new joins
   // - trigger `onBeforeShutdown()` on each room
   for (const roomId in rooms) {
-    if (!rooms.hasOwnProperty(roomId)) {
-      continue;
-    }
-
     const room = rooms[roomId];
     room.lock();
 
@@ -856,7 +848,6 @@ export async function gracefullyShutdown(): Promise<any> {
     // This should trigger a state cleanup via user's onLeave (e.g. players.delete)
     // so the cached state doesn't contain stale player data from clients
     for (const roomId in rooms) {
-      if (!rooms.hasOwnProperty(roomId)) { continue; }
       rooms[roomId]['_rejectPendingReconnections']?.("devmode_restart");
     }
 
@@ -906,7 +897,6 @@ export async function hotReload(): Promise<void> {
   // Reject pending allowReconnection() deferreds BEFORE caching.
   // Triggers onLeave state cleanup so cached state is clean.
   for (const roomId in rooms) {
-    if (!rooms.hasOwnProperty(roomId)) { continue; }
     rooms[roomId]['_rejectPendingReconnections']?.("devmode_restart");
   }
 
@@ -924,7 +914,6 @@ export async function hotReload(): Promise<void> {
   }
 
   for (const roomId in rooms) {
-    if (!rooms.hasOwnProperty(roomId)) { continue; }
     const room = rooms[roomId];
     room.lock();
     Room.prototype.onBeforeShutdown.call(room);

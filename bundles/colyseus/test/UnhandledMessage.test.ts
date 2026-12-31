@@ -2,17 +2,10 @@ import assert from "assert";
 
 import * as Colyseus from "@colyseus/sdk";
 import { CloseCode, ErrorCode, OnMessageException, Room, Server, matchMaker, setDevMode } from "@colyseus/core";
-import { waitUntil } from "./utils/index.ts";
+import { captureConsole, waitUntil } from "./utils/index.ts";
 
 const TEST_PORT = 8583;
 const TEST_ENDPOINT = `ws://localhost:${TEST_PORT}`;
-
-function captureConsole(method: "warn" | "error") {
-  const original = console[method];
-  const calls: string[] = [];
-  console[method] = (...args: any[]) => { calls.push(args.join(" ")); };
-  return { calls, restore: () => { console[method] = original; } };
-}
 
 describe("Unhandled messages", () => {
   let server: Server;

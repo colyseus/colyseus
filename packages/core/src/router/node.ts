@@ -8,7 +8,6 @@
  * this file only as the thin raw Node/Express adapter around it.
  */
 import type http from 'http';
-import { URL } from 'url';
 import * as matchMaker from '../MatchMaker.ts';
 import { setResponse } from '@colyseus/better-call/node';
 import { postMatchmakeMethod } from './default_routes.ts';
@@ -96,8 +95,8 @@ export function createNodeMatchmakingMiddleware() {
     res: http.ServerResponse,
     next: () => void,
   ) => {
-    const url = new URL(req.url || '/', 'http://localhost');
-    const isMatchmakeRoute = url.pathname.startsWith(`/${matchMaker.controller.matchmakeRoute}/`);
+    const pathname = (req.url ?? '/').split('?')[0]; // not `new URL()`: it throws on some targets
+    const isMatchmakeRoute = pathname.startsWith(`/${matchMaker.controller.matchmakeRoute}/`);
 
     if (!isMatchmakeRoute) {
       next();
@@ -118,7 +117,7 @@ export function createNodeMatchmakingMiddleware() {
       return;
     }
 
-    const match = url.pathname.match(/^\/matchmake\/(\w+)\/(.+)/);
+    const match = pathname.match(/^\/matchmake\/(\w+)\/(.+)/);
     if (!match) {
       next();
       return;

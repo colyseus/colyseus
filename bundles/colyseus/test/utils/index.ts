@@ -338,3 +338,10 @@ export class RoomWithAsync extends DummyRoom {
     await timeout(RoomWithAsync.ASYNC_TIMEOUT);
   }
 }
+
+export function captureConsole(method: "warn" | "error") {
+  const original = console[method];
+  const calls: string[] = [];
+  console[method] = (...args: any[]) => { calls.push(args.join(" ")); };
+  return { calls, restore: () => { console[method] = original; } };
+}

@@ -421,6 +421,9 @@ export interface ClientPrivate {
    */
   _receivedInputCount?: number;
 
+  /** A malformed input of this client was already printed. */
+  _hasMalformedInput?: boolean;
+
   /**
    * Running baseline for the DELTA-CODED lag-comp stamp on ROOM_INPUT_RELIABLE
    * frames (the {@link ProtocolModifier.TIMED} prefix). Each frame carries only

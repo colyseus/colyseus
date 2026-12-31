@@ -287,6 +287,13 @@ describe("MatchMaker", () => {
           assert.ok(room.hasReservedSeat(reservedSeat.sessionId));
           assert.ok(room instanceof DummyRoom);
         });
+
+        // the room id is client-supplied as well: it comes from the connection's URL
+        it("should not find a room under those ids", () => {
+          for (const roomId of PROTO_KEYS) {
+            assert.strictEqual(matchMaker.getLocalRoomById(roomId), undefined, roomId);
+          }
+        });
       });
 
       //

@@ -1,6 +1,9 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 export type { StandardSchemaV1 };
 
+/** The input is invalid, as opposed to the schema failing to validate it. */
+export class ValidationError extends Error {}
+
 export function standardValidate<T extends StandardSchemaV1>(
     schema: T,
     input: StandardSchemaV1.InferInput<T>
@@ -13,7 +16,7 @@ export function standardValidate<T extends StandardSchemaV1>(
 
     // if the `issues` field exists, the validation failed
     if (result.issues) {
-        throw new Error(JSON.stringify(result.issues, null, 2));
+        throw new ValidationError(JSON.stringify(result.issues, null, 2));
     }
 
     return (result as StandardSchemaV1.SuccessResult<StandardSchemaV1.InferOutput<T>>).value;

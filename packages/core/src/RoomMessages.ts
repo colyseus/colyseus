@@ -4,9 +4,9 @@ import { unpack } from 'msgpackr';
 import { CloseCode, ErrorCode, Protocol, ResponseStatus, type MessageContext } from '@colyseus/shared-types';
 import { getMessageBytes } from './Protocol.ts';
 import { createNanoEvents } from './utils/nanoevents.ts';
-import { standardValidate, type StandardSchemaV1 } from './utils/StandardSchema.ts';
+import { standardValidate, ValidationError, type StandardSchemaV1 } from './utils/StandardSchema.ts';
 import { isDevMode } from './utils/DevMode.ts';
-import { debugMessage, debugAndPrintError } from './Debug.ts';
+import { debugMessage, debugAndPrintError, debugError } from './Debug.ts';
 import { logger } from './Logger.ts';
 import { OnMessageException } from './errors/RoomExceptions.ts';
 import { ClientState, type Client, type ClientPrivate } from './Transport.ts';
@@ -193,7 +193,7 @@ export class RoomMessages {
 
     } catch (e: any) {
       debugAndPrintError(e);
-      client.leave(CloseCode.WITH_ERROR);
+      this.#disconnect(client);
       return;
     }
 
@@ -247,6 +247,13 @@ export class RoomMessages {
         : undefined;
       debugMessage("request #%d: '%s' -> %j (roomId: %s)", requestId, messageType, message, this.room.roomId);
 
+    } catch (e: any) {
+      debugAndPrintError(e);
+      this.#disconnect(client);
+      return;
+    }
+
+    try {
       // custom message validation (shared with the ROOM_DATA path)
       if (this.validators[messageType] !== undefined) {
         message = standardValidate(this.validators[messageType], message);
@@ -254,7 +261,7 @@ export class RoomMessages {
 
     } catch (e: any) {
       // Reply with an error so the caller's pending request resolves instead of timing out.
-      debugAndPrintError(e);
+      (e instanceof ValidationError ? debugError : debugAndPrintError)(e); // the reply says what's invalid
       this.#replyToRequest(client, requestId, ResponseStatus.ERROR, toResponseError(e));
       return;
     }
@@ -334,7 +341,7 @@ export class RoomMessages {
       }
     } catch (e: any) {
       debugAndPrintError(e);
-      client.leave(CloseCode.WITH_ERROR);
+      this.#disconnect(client);
       return;
     }
 
@@ -371,10 +378,15 @@ export class RoomMessages {
     if (isDevMode) {
       client.error(ErrorCode.INVALID_PAYLOAD, errorMessage);
     } else {
-      // frames already received still arrive after leave(); Room#_onMessage skips them
-      client.state = ClientState.LEAVING;
-      client.leave(CloseCode.WITH_ERROR, errorMessage);
+      this.#disconnect(client, errorMessage);
     }
+  }
+
+  /** Disconnect a client because of a message it sent. */
+  #disconnect(client: Client, reason?: string): void {
+    // frames already received still arrive after leave(); Room#_onMessage skips them
+    client.state = ClientState.LEAVING;
+    client.leave(CloseCode.WITH_ERROR, reason);
   }
 
   /** Call `room.onUnhandledMessage`. A throw or rejection goes to

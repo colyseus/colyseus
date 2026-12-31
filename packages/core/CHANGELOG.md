@@ -6,6 +6,8 @@
 - Bun: joining no longer fails with `seat reservation expired` in CommonJS apps that use the `colyseus` package.
 - Loading two copies of `@colyseus/core` in one process now prints a warning with the path of each.
 - `@colyseus/ws-transport` and `@colyseus/auth` are no longer peer dependencies. If you use this package without `colyseus` in a pnpm workspace, import `@colyseus/ws-transport` 0.18.7 or later in your server to keep it as the default transport, and `@colyseus/auth` 0.18.7 or later if you use the `auth` option.
+- Hardened how malformed messages, inputs and connection requests are handled. Thanks @Zesuperaker!
+- `room.request()` payloads that fail validation are now only logged with `DEBUG=colyseus:errors`. The client still receives the error.
 
 ## 0.18.31
 
