@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.7
+
+- With pnpm's `hoist: false`, the server no longer crashes at startup with `Cannot find package '@colyseus/better-call'`.
+
 ## 0.18.6
 
 - Hardened `/auth/register` and the reset-password and OAuth result pages. Thanks Madhava (Qedix)!

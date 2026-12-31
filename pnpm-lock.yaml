@@ -271,6 +271,9 @@ importers:
 
   packages/auth:
     dependencies:
+      '@colyseus/better-call':
+        specifier: workspace:^
+        version: link:../better-call/packages/better-call
       '@types/jsonwebtoken':
         specifier: ^9.0.5
         version: 9.0.10
@@ -302,9 +305,6 @@ importers:
         specifier: ^4.1.12
         version: 4.3.6
     devDependencies:
-      '@colyseus/better-call':
-        specifier: workspace:^
-        version: link:../better-call/packages/better-call
       '@colyseus/core':
         specifier: workspace:^
         version: link:../core

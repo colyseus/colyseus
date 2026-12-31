@@ -1,6 +1,6 @@
 {
   "name": "colyseus",
-  "version": "0.18.12",
+  "version": "0.18.13",
   "description": "Multiplayer Framework for Node.js",
   "type": "module",
   "input": "./src/index.ts",
@@ -110,6 +110,9 @@
   },
   "peerDependenciesMeta": {
     "@colyseus/tunnel": {
+      "optional": true
+    },
+    "@colyseus/uwebsockets-transport": {
       "optional": true
     },
     "vite": {

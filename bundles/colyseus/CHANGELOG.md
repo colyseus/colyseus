@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.13
+
+- pnpm 11 and later can install this package again, instead of failing with `ERR_PNPM_EXOTIC_SUBDEP`. It no longer pulls in `uWebSockets.js`, which also makes npm and pnpm installs 125 MB smaller.
+- If you use `@colyseus/uwebsockets-transport`, make sure it's in your own `package.json`: it's now an optional peer dependency.
+
 ## 0.18.12
 
 - `vite dev`: press `s` + enter to share your game on a public URL through Colyseus Cloud, with a QR code to open it on your phone. Needs `@colyseus/tunnel`; see the `tunnel` option.
