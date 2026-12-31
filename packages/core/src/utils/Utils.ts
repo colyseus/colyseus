@@ -199,19 +199,15 @@ export function wrapTryCatch(
   };
 }
 
-const LOADED_FROM = Symbol.for('@colyseus/core');
-
 /** A module runs once per copy, so a second call means a second copy, even from the same file. */
 export function warnIfLoadedTwice(url: string) {
-  const first: string | undefined = (globalThis as any)[LOADED_FROM];
-  if (first === undefined) {
-    (globalThis as any)[LOADED_FROM] = url;
-  } else {
-    logger.warn(`⚠️  @colyseus/core is loaded twice. Each copy has its own rooms, so joining can fail with "seat reservation expired". Loaded from:\n    ${first}\n    ${url}\nIf these are in different folders, reinstall your dependencies. If not, it's probably loaded with both require() and import.`);
+  const urls: string[] = ((globalThis as any)[Symbol.for('@colyseus/core')] ??= []);
+  if (urls.push(url) > 1) {
+    logger.warn(`⚠️  @colyseus/core is loaded twice. Each copy has its own rooms, so joining can fail with "seat reservation expired". Loaded from:\n    ${urls.join('\n    ')}\nIf these are in different folders, reinstall your dependencies. If not, it's probably loaded with both require() and import.`);
   }
 }
 
-const provided = new Map<string, unknown>();
+const provided = new Map<string, any>();
 
 /**
  * Hand a module to {@link dynamicImport}, which otherwise looks for the package
@@ -234,9 +230,8 @@ export function provideModule(moduleName: string, module: unknown) {
  * Errors are silently caught - await the promise and handle errors at usage site.
  */
 export function dynamicImport<T = any>(moduleName: string): Promise<T> {
-  if (provided.has(moduleName)) {
-    return Promise.resolve(provided.get(moduleName) as T);
-  }
+  const module = provided.get(moduleName);
+  if (module) { return Promise.resolve(module); }
 
   // __dirname exists in CJS but not in ESM
   if (

@@ -33,7 +33,7 @@ import {
   type RoomDefinitions,
   type Transport,
 } from '@colyseus/core';
-import * as wsTransport from '@colyseus/ws-transport';
+import * as wsTransport from '@colyseus/ws-transport'; // static: import() in the CommonJS build would load a second core
 import { getTransport, setTransport } from '@colyseus/core/Transport';
 import { prepareServices } from '@colyseus/core/internal';
 import { registerGracefulShutdown } from '@colyseus/core/utils/Utils';
@@ -419,8 +419,7 @@ export function colyseus(options: ColyseusViteOptions): Plugin[] {
         setDevMode(true);
         await matchMaker.setup();
 
-        // not import(): from the CommonJS build, it'd load the ESM transport with its own core
-        const wsModule = options.loadWsTransport ? await options.loadWsTransport() : wsTransport;
+        const wsModule = await options.loadWsTransport?.() ?? wsTransport;
 
         const transport = new wsModule.WebSocketTransport({ noServer: true });
 
