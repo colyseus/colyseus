@@ -429,9 +429,7 @@ export function colyseus(options: ColyseusViteOptions): Plugin[] {
 
         (transport as any).attachToServer(httpServer ?? viteServer.httpServer, {
           filter(req: any) {
-            return /^\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+\/?$/.test(
-              new URL(req.url || '', 'http://localhost').pathname,
-            );
+            return /^\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+\/?(\?|$)/.test(req.url ?? '');
           },
         });
         setTransport(transport);

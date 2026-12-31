@@ -5,6 +5,7 @@
 - pnpm 10: joining no longer fails with `seat reservation expired` after you add a package to another workspace project, such as your client. `pnpm update` isn't enough to get this fix: delete `pnpm-lock.yaml` and every `node_modules`, then install again.
 - pnpm 11 and later can install this package again, instead of failing with `ERR_PNPM_EXOTIC_SUBDEP`.
 - `@colyseus/uwebsockets-transport` is no longer installed for you, which makes npm and pnpm installs 125 MB smaller. If you use it, add it to your own `package.json`.
+- `vite dev`: hardened how WebSocket upgrade requests are handled.
 
 ## 0.18.12
 

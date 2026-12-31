@@ -13,8 +13,10 @@ const SERVER_ENTRY = "/fixtures/vite-server-entry.ts";
 
 const httpServer = http.createServer();
 
+let upgradeFilter: (req: { url: string }) => boolean;
+
 const fakeWsTransport = {
-  WebSocketTransport: class { attachToServer() { } },
+  WebSocketTransport: class { attachToServer(_, { filter }) { upgradeFilter = filter; } },
 } as any;
 
 /**
@@ -110,6 +112,16 @@ describe("colyseus() vite plugin", () => {
     vite = await startDevServer();
 
     await waitFor(roomHandler, `room "${ROOM_NAME}"`);
+  });
+
+  it("only takes upgrade requests to a room, whatever their target", async () => {
+    vite = await startDevServer();
+    await waitFor(roomHandler, `room "${ROOM_NAME}"`);
+
+    assert.strictEqual(upgradeFilter({ url: "/processId/roomId?sessionId=x" }), true);
+    for (const url of ["/", "/?token=vite-hmr", "//[", "http://localhost:99999/"]) {
+      assert.strictEqual(upgradeFilter({ url }), false, url);
+    }
   });
 
   it("loads the server entry from an environment with no runner", async () => {
