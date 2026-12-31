@@ -356,6 +356,48 @@ describe("Room Reconnection", () => {
       assert.ok(!matchMaker.getLocalRoomById(conn.roomId));
     });
 
+    it("should deliver sendBytes() payloads queued while disconnected", async () => {
+      const received: number[][] = [];
+
+      matchMaker.defineRoomType('reconnect_with_enqueued_bytes', class _ extends Room {
+        onCreate() {
+          this.onMessageBytes("bytes", (client, payload) => {
+            received.push(Array.from(payload as Uint8Array));
+          });
+        }
+        onJoin(client: Client, options: any) {
+          // simulate abnormal closure
+          simulateAbnormalClosure(client);
+        }
+        onDrop(client: Client, code: number) {
+          this.allowReconnection(client, 10);
+        }
+        onReconnect(client: Client) { }
+        onLeave(client: Client, code: number) { }
+      });
+
+      const conn = await client.joinOrCreate('reconnect_with_enqueued_bytes');
+      setupReconnection(conn);
+
+      await new Promise((resolve) => conn.onDrop.once(() => resolve(true)));
+      assert.strictEqual(false, conn.connection.isOpen);
+
+      // queue three payloads of the same length while the connection is down
+      conn.sendBytes("bytes", new Uint8Array([1, 1, 1]));
+      conn.sendBytes("bytes", new Uint8Array([2, 2, 2]));
+      conn.sendBytes("bytes", new Uint8Array([3, 3, 3]));
+
+      // wait for the reconnection to happen
+      await new Promise((resolve) => conn.onReconnect.once(() => resolve(true)));
+      assert.strictEqual(true, conn.connection.isOpen);
+
+      await timeout(50);
+
+      assert.deepStrictEqual(received, [[1, 1, 1], [2, 2, 2], [3, 3, 3]], "should receive every sendBytes() payload queued while offline, intact and in order");
+
+      await conn.leave();
+    });
+
     it("should receive messages sent by server during onReconnect() after client onReconnect fires", async () => {
       const events: string[] = [];
 

@@ -554,7 +554,7 @@ export class Room<
 
         // If connection is not open, buffer the message
         if (!this.connection.isOpen) {
-            enqueueMessage(this, this.sharedBuffer.subarray(0, headerLength + bytes.byteLength));
+            enqueueMessage(this, new Uint8Array(this.sharedBuffer.subarray(0, headerLength + bytes.byteLength)));
         } else {
             this.connection.send(this.sharedBuffer.subarray(0, headerLength + bytes.byteLength));
         }
