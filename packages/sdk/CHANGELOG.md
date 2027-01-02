@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `room.leave(false)` before the initial `JOIN_ROOM` now resolves with the socket's close code when the join fails.
+
 ## 0.18.11
 
 - Hardened how incoming WebTransport frames are read.
