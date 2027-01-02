@@ -1107,17 +1107,17 @@ importers:
         version: 22.19.19
     optionalDependencies:
       '@colyseus/tunnel-darwin-arm64':
-        specifier: 0.18.2
-        version: 0.18.2
+        specifier: 0.18.3
+        version: 0.18.3
       '@colyseus/tunnel-darwin-x64':
-        specifier: 0.18.2
-        version: 0.18.2
+        specifier: 0.18.3
+        version: 0.18.3
       '@colyseus/tunnel-linux-arm64':
-        specifier: 0.18.2
-        version: 0.18.2
+        specifier: 0.18.3
+        version: 0.18.3
       '@colyseus/tunnel-linux-x64':
-        specifier: 0.18.2
-        version: 0.18.2
+        specifier: 0.18.3
+        version: 0.18.3
       '@colyseus/tunnel-win32-x64':
         specifier: 0.18.1
         version: 0.18.1
@@ -1581,23 +1581,23 @@ packages:
   '@colyseus/timer@2.0.3':
     resolution: {integrity: sha512-75MI7LfXQncibesa7W6FKWUc8YBcVI6jwBrDXOq1TlgYQXSMRv7a5WFPBdDKkP5Pht9IWpE2hyUb8B1DPrLYqg==}
 
-  '@colyseus/tunnel-darwin-arm64@0.18.2':
-    resolution: {integrity: sha512-xMnn1hOUlYPUoaY0EwfWbKd7wKjNG+/O221fJajF/XfUEzetQTXo11EHhdiGn1YoeDU8WheGADiwhGgkAXEftg==}
+  '@colyseus/tunnel-darwin-arm64@0.18.3':
+    resolution: {integrity: sha512-+u1znqFLdxqjBxzzbOUjanM2yo42tsWQLIzTTXkhDlu/za0XBofFHK2TyjhwXLFyfS4lnsR0JZVR6MVtdJxn4Q==}
     cpu: [arm64]
     os: [darwin]
 
-  '@colyseus/tunnel-darwin-x64@0.18.2':
-    resolution: {integrity: sha512-ug5E7LcbQTLP1+BvyRvyId9g5rBE0MmG4O+M8MgTHx+1Dwfd45E3gGA85AiZSljpQXDE6ipvybzD2JC1GB77rA==}
+  '@colyseus/tunnel-darwin-x64@0.18.3':
+    resolution: {integrity: sha512-lfztWV00s6QhWjKzvJUBfOl+1W7P8cpafYStUaoOXe14ps7WPAuMQ2DR7tg75tYg8Lj3csdKU5rqSFesuQkbkA==}
     cpu: [x64]
     os: [darwin]
 
-  '@colyseus/tunnel-linux-arm64@0.18.2':
-    resolution: {integrity: sha512-yqKAQszxhI2nj4uqw/lWg8S6mhaNE18bIqru6l8fjIhPek2OWqIICuXIKSO4M9zvDsfdmdRnfUMJQ7lB2ybrDw==}
+  '@colyseus/tunnel-linux-arm64@0.18.3':
+    resolution: {integrity: sha512-8I5Y9/J1ian+nan1lrh/oOmjqzDSmOcMB0rvAjGxajCXuHMvLjEJKSKIdRkUTEHrtvVXCgW4+xEYxxiNT0TcwA==}
     cpu: [arm64]
     os: [linux]
 
-  '@colyseus/tunnel-linux-x64@0.18.2':
-    resolution: {integrity: sha512-/6vV+EEl1cEJJVtYCZmryt3Fz/hFdomnBa+r84wjtoYaaBua747KtlzY3LUJnsIZQEzxq5vkqSOWqCS3neKIsA==}
+  '@colyseus/tunnel-linux-x64@0.18.3':
+    resolution: {integrity: sha512-LK1pxDrkbwZoXWYKhkL63JoR3iv+DXpIMX5BRm4OBRf7MPN8yjQnVUr+YErUsR9fMikr/RaLURZjin4SC1Awvg==}
     cpu: [x64]
     os: [linux]
 
@@ -10494,16 +10494,16 @@ snapshots:
     dependencies:
       '@colyseus/clock': 2.0.3
 
-  '@colyseus/tunnel-darwin-arm64@0.18.2':
+  '@colyseus/tunnel-darwin-arm64@0.18.3':
     optional: true
 
-  '@colyseus/tunnel-darwin-x64@0.18.2':
+  '@colyseus/tunnel-darwin-x64@0.18.3':
     optional: true
 
-  '@colyseus/tunnel-linux-arm64@0.18.2':
+  '@colyseus/tunnel-linux-arm64@0.18.3':
     optional: true
 
-  '@colyseus/tunnel-linux-x64@0.18.2':
+  '@colyseus/tunnel-linux-x64@0.18.3':
     optional: true
 
   '@colyseus/tunnel-win32-x64@0.18.1':

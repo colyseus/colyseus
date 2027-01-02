@@ -1,6 +1,6 @@
 {
   "name": "@colyseus/tunnel-darwin-x64",
-  "version": "0.18.2",
+  "version": "0.18.3",
   "description": "The tunnel agent of @colyseus/tunnel for darwin x64",
   "os": [
     "darwin"

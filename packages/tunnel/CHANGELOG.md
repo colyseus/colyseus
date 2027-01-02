@@ -2,6 +2,7 @@
 
 ## 0.18.2
 
+- Fix the tunnel going down for everyone when a player joined over WebTransport from a browser that sends many headers. On macOS and Linux for now; Windows keeps the previous tunnel agent.
 - When the tunnel agent crashes, `colyseus-tunnel` and `vite dev` say why before they stop sharing.
 
 ## 0.18.1
