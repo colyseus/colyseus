@@ -89,7 +89,8 @@ export function startAgent(edge: string, local: string, auth: string, name: stri
           : e.message,
       });
     });
-    child.once('exit', (code) => {
+    // not 'exit', which can come before the last of stderr: why it crashed
+    child.once('close', (code) => {
       resolve({ code, unauthorized, reason });
     });
   });
@@ -113,8 +114,10 @@ export function parseUrlLine(line: string): string | undefined {
   return /^(https:\/\/\S+) -> /.exec(line)?.[1];
 }
 
-/** `2026/11/05 18:59:58 [warning] tunnel: message`, the agent's stderr. */
+/** `2026/11/05 18:59:58 [warning] tunnel: message`, the agent's stderr; or `thread 123 panic: message`, its last words. */
 export function parseLogLine(line: string): { level: string, message: string } | undefined {
+  const panic = /^(?:thread \d+ )?(panic: .*)$/.exec(line);
+  if (panic) { return { level: 'error', message: panic[1] }; }
   const m = /^\S+ \S+ \[(\w+)\] (?:[\w.]+: )?(.*)$/.exec(line);
   return m ? { level: m[1], message: m[2] } : undefined;
 }

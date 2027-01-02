@@ -26,6 +26,13 @@ if (name === 'taken') {
       process.exit(1);
     }, Number(process.env.FAKE_REVOKE_MS));
   }
+  // FAKE_PANIC_MS: a Zig panic that long after
+  if (process.env.FAKE_PANIC_MS) {
+    setTimeout(() => {
+      console.error('thread 34472888 panic: integer overflow\nCannot print stack trace: stack tracing is disabled');
+      process.exit(1);
+    }, Number(process.env.FAKE_PANIC_MS));
+  }
 }
 // as the real one: its stdin closing ends the tunnel
 process.stdin.on('end', () => process.exit(0)).resume();

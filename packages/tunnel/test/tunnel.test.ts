@@ -39,7 +39,7 @@ describe('@colyseus/tunnel', () => {
   // Key by key: a replaced `process.env` is a plain object, which no longer
   // reaches `os.homedir()`.
   // os.homedir() reads USERPROFILE on Windows, HOME elsewhere
-  const KEYS = ['HOME', 'USERPROFILE', 'CLOUD_ENDPOINT', 'COLYSEUS_TUNNEL_AGENT', 'BROWSER', 'COLYSEUS_CLOUD_TOKEN', 'FAKE_EDGE_KNOWS', 'FAKE_REVOKE_MS'];
+  const KEYS = ['HOME', 'USERPROFILE', 'CLOUD_ENDPOINT', 'COLYSEUS_TUNNEL_AGENT', 'BROWSER', 'COLYSEUS_CLOUD_TOKEN', 'FAKE_EDGE_KNOWS', 'FAKE_REVOKE_MS', 'FAKE_PANIC_MS'];
   const saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));
   let home: string;
 
@@ -65,6 +65,8 @@ describe('@colyseus/tunnel', () => {
     assert.strictEqual(parseUrlLine('something else'), undefined);
     assert.deepStrictEqual(parseLogLine('2026/11/05 18:59:58 [warning] tunnel: session to the edge lost; reconnecting'),
       { level: 'warning', message: 'session to the edge lost; reconnecting' });
+    assert.deepStrictEqual(parseLogLine('thread 34472888 panic: integer overflow'), { level: 'error', message: 'panic: integer overflow' });
+    assert.strictEqual(parseLogLine('Cannot print stack trace: stack tracing is disabled'), undefined);
   });
 
   it('turns a Cloud token into the edge\'s credentials', () => {
@@ -92,6 +94,14 @@ describe('@colyseus/tunnel', () => {
     await new Promise((r) => setImmediate(r));
     assert.strictEqual(storedToken(), undefined);
     assert.deepStrictEqual(lines, []); // the agent's own hint isn't for this tool's users
+  });
+
+  it('says why the tunnel agent crashed, before it says the tunnel is gone', async () => {
+    process.env.FAKE_PANIC_MS = '100';
+    const lines: string[] = [];
+    const tunnel = await openTunnel({ local: 2567, token: '1|abc', log: (l) => lines.push(l) });
+    assert.deepStrictEqual(await tunnel.closed, { revoked: false });
+    assert.deepStrictEqual(lines, ['panic: integer overflow']);
   });
 
   it('gives up on a name it never gets, saying why', async () => {
