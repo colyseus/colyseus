@@ -78,6 +78,9 @@ export class RelayRoom extends Room {
       } catch (e) {
         this.state.players.delete(client.sessionId);
       }
+
+    } else {
+      this.state.players.delete(client.sessionId);
     }
   }
 
