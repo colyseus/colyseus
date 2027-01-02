@@ -29,6 +29,12 @@ export interface FilterInput {
 
   /** Narrows the listing to rooms whose metadata has these exact values. */
   metadata?: any;
+
+  /** Narrows the listing to rooms that are locked (`true`) or not locked (`false`). */
+  locked?: boolean;
+
+  /** Narrows the listing to rooms with this exact `maxClients`. */
+  maxClients?: number;
 }
 
 export interface LobbyOptions {
@@ -38,6 +44,15 @@ export interface LobbyOptions {
 export type LobbyMessages = {
   filter: (client: LobbyClient, filter: FilterInput) => void;
 };
+
+/**
+ * LocalDriver returns the live listing, which changes along with the room. The
+ * lobby needs a copy, to compare a room's previous values with its new ones.
+ */
+function snapshot(room: IRoomCache): IRoomCache {
+  // MongooseDriver returns documents, whose fields can't be spread
+  return { ...((room as any).toJSON?.() ?? room) };
+}
 
 export class LobbyRoom<Metadata = any> extends Room {
   public rooms: IRoomCache<Metadata>[] = [];
@@ -76,7 +91,12 @@ export class LobbyRoom<Metadata = any> extends Room {
           });
         }
 
-      } else if (roomIndex === -1) {
+        return;
+      }
+
+      data = snapshot(data);
+
+      if (roomIndex === -1) {
         // append room listing data
         this.rooms.push(data);
 
@@ -106,7 +126,7 @@ export class LobbyRoom<Metadata = any> extends Room {
       }
     });
 
-    this.rooms = await matchMaker.query({ private: false, unlisted: false });
+    this.rooms = (await matchMaker.query({ private: false, unlisted: false })).map(snapshot);
   }
 
   public onJoin(client: LobbyClient, options: LobbyOptions) {
@@ -156,6 +176,15 @@ export class LobbyRoom<Metadata = any> extends Room {
     let isAllowed = true;
 
     if (filter.name !== room.name) {
+      isAllowed = false;
+    }
+
+    // `locked` may be missing from the listing of a room that was never locked
+    if (filter.locked !== undefined && filter.locked !== !!room.locked) {
+      isAllowed = false;
+    }
+
+    if (filter.maxClients !== undefined && filter.maxClients !== room.maxClients) {
       isAllowed = false;
     }
 
