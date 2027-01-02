@@ -117,7 +117,7 @@ export function retry<T = any>(
 export function spliceOne(arr: any[], index: number): boolean {
   // manually splice availableRooms array
   // http://jsperf.com/manual-splice
-  if (index === -1 || index >= arr.length) {
+  if (index < 0 || index >= arr.length) {
     return false;
   }
 
